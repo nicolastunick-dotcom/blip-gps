@@ -188,7 +188,7 @@ body.nav #set{top:calc(env(safe-area-inset-top) + 112px)}
 /* Navigation */
 #instr{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;border-radius:24px;padding:12px;display:flex;align-items:center;gap:14px}
 #arwb{width:68px;height:68px;flex:none;border-radius:18px;background:linear-gradient(145deg,var(--acc),#a42bd6);display:grid;place-items:center}
-#arw{width:52px;height:52px}
+#arw{width:56px;height:56px;overflow:visible}
 #instr.warn{border-color:#ff5a3c;box-shadow:0 0 0 2px rgba(255,90,60,.6),0 10px 30px rgba(0,0,0,.35)}
 #instr.warn #arwb{background:linear-gradient(145deg,#ff5a3c,#ff2d55);animation:blink .8s infinite alternate}
 @keyframes blink{to{filter:brightness(1.35)}}
@@ -487,7 +487,7 @@ b,strong{font-weight:700}
   <div id="setBody"></div>
 </div>
 <div id="instr" class="ui glass hide">
-  <div id="arwb"><svg id="arw" viewBox="0 0 24 24"><path d="M12 2 20 12h-5v10H9V12H4z" fill="#fff"/></svg></div>
+  <div id="arwb"><svg id="arw" viewBox="0 0 24 24"></svg></div>
   <div style="flex:1;min-width:0"><div><span class="h" id="idist">--</span><span id="iang"></span></div><div id="itxt">—</div><div id="isign" class="hide"></div><div id="ilanes" class="hide"></div></div>
 </div>
 
@@ -1113,13 +1113,23 @@ function curPos(R){
   return {d:along,off:bd};
 }
 function arrowSVG(deg){
-  const d=Math.max(-165,Math.min(165,deg)),r=d*Math.PI/180;
-  const mx=12,my=12.5,L=7,ex=mx+L*Math.sin(r),ey=my-L*Math.cos(r);
-  const dx=Math.sin(r),dy=-Math.cos(r),px=Math.cos(r),py=Math.sin(r);
-  const cx=mx,cy=my-Math.min(4,L*0.5);
-  const tip=[ex+dx*3.6,ey+dy*3.6],l=[ex+px*3.4,ey+py*3.4],rr=[ex-px*3.4,ey-py*3.4];
-  return `<path d="M12 23V${my}Q${cx} ${cy} ${ex.toFixed(2)} ${ey.toFixed(2)}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>`+
-    `<path d="M${tip[0].toFixed(2)} ${tip[1].toFixed(2)}L${l[0].toFixed(2)} ${l[1].toFixed(2)}L${rr[0].toFixed(2)} ${rr[1].toFixed(2)}Z" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>`;
+  const d=Math.max(-180,Math.min(180,deg)),f=p=>p[0].toFixed(2)+" "+p[1].toFixed(2);
+  let shaft,ex,ey,dx,dy,px,py;
+  if(Math.abs(d)>=125){ // demi-tour / épingle : un vrai U
+    const s=d>0?1:-1,x0=12-s*3.7,x1=12+s*3.7;ex=x1;ey=15.2;dx=0;dy=1;px=-1;py=0;
+    shaft=`M${x0} 22.5V9.5A3.7 3.7 0 0 ${s>0?1:0} ${x1} 9.5V${ey}`;
+  }else{
+    const r=d*Math.PI/180,mx=12,my=12.5,L=7;ex=mx+L*Math.sin(r);ey=my-L*Math.cos(r);
+    dx=Math.sin(r);dy=-Math.cos(r);px=Math.cos(r);py=Math.sin(r);
+    shaft=`M12 22.5V${my}Q12 ${my-Math.min(4,L*.5)} ${ex.toFixed(2)} ${ey.toFixed(2)}`;
+  }
+  const tip=[ex+dx*4.6,ey+dy*4.6],l=[ex+px*4.4-dx*.6,ey+py*4.4-dy*.6],rr=[ex-px*4.4-dx*.6,ey-py*4.4-dy*.6],nt=[ex+dx*.9,ey+dy*.9];
+  const head=`M${f(tip)}L${f(l)}L${f(nt)}L${f(rr)}Z`;
+  const S=(w,c)=>`<path d="${shaft}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<g transform="translate(.8 1.1)" opacity=".35">${S(5.6,"#000")}<path d="${head}" fill="#000" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/></g>`+
+    S(5.6,"#15161a")+`<path d="${head}" fill="#15161a" stroke="#15161a" stroke-width="2.2" stroke-linejoin="round"/>`+S(3.3,"#fff")+
+    `<path d="M${f(tip)}L${f(nt)}L${f(rr)}Z" fill="#fff"/><path d="M${f(tip)}L${f(l)}L${f(nt)}Z" fill="#a9adb8"/>`+
+    `<path d="M${f(tip)}L${f(nt)}" stroke="#fff" stroke-width=".45" opacity=".9"/>`;
 }
 function bendWord(a){const x=Math.abs(a),side=a>0?"à droite":"à gauche";
   return x<45?"Courbe "+side:x<90?"Virage "+side:x<140?"Virage serré "+side:"Épingle "+side}
@@ -1137,6 +1147,7 @@ async function limFetch(){
 const navBearing=()=>cfg.northUp?0:heading,navPitch=()=>cfg.view3d?60:0;
 function navZoom(){if(!cfg.autoZoom)return 17;const k=curSpeed*3.6;return k<30?17.5:k<60?16.8:k<90?16:15.3}
 function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$("arw").innerHTML=arrowSVG(deg)}}
+$("arw").innerHTML=arrowSVG(0);
 
 function progress(){
   if(!R||!pos)return;
@@ -2303,7 +2314,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797616576";
+const APP_VER="1797616869";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
