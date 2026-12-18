@@ -1130,7 +1130,7 @@ async function trafficInfo(){
 
 
 // ---------- État ----------
-let follow=true,lastFix=0,pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
+let simReal=null,navPreview=false,follow=true,lastFix=0,pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
 
 // ---------- GPS ----------
 function onPos(ll,hd,spd){
@@ -1203,7 +1203,7 @@ setTimeout(hideSplash,3500);
 if(navigator.geolocation){
   navigator.geolocation.getCurrentPosition(g=>{if(!fixLL&&g.coords.accuracy<1500)onPos([g.coords.longitude,g.coords.latitude],null,null)},()=>{},{enableHighAccuracy:false,maximumAge:300000,timeout:4000});
   navigator.geolocation.watchPosition(
-    g=>{if(sim)return;fake=false;lastFix=Date.now();gpsDot();onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
+    g=>{if(sim||navPreview){simReal=[g.coords.longitude,g.coords.latitude];lastFix=Date.now();return}fake=false;lastFix=Date.now();gpsDot();onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
     e=>{gpsDot();hideSplash();
       if(e.code===1){toast(/iPhone|iPad/.test(navigator.userAgent)?"Localisation refusée : Réglages › Confidentialité › Service de localisation › Sites Safari › Pendant l'utilisation":"Localisation refusée : autorise-la pour ce site dans les réglages du navigateur");return}
       // à l'arrêt, le téléphone n'envoie plus rien : ce n'est pas une panne. On ne prévient que si on n'a jamais eu de position.
@@ -1563,7 +1563,7 @@ function progress(){
     $("isign").classList.add("hide");$("ilanes").classList.add("hide");lastArrow=null;$("arw").innerHTML='<path d="M7 21V4M7 4.5h11l-2.5 4 2.5 4H7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
     $("etat").textContent="0 min";$("etad").textContent="0 m";$("etaa").textContent=hhmm(0);
     if(!R.warned.end){R.warned.end=1;if(!agentOn&&cfg.voice)speak("Tu es arrivé")}
-    if(!R.endT)R.endT=setTimeout(()=>{if(nav)stopNav();clearDest()},6000);return;
+    if(!R.endT){const r0=R,pv=navPreview;R.endT=setTimeout(()=>{if(R!==r0)return;if(nav)stopNav();if(!pv)clearDest()},pv?3000:6000)}return;
   }
 }
 
@@ -1581,17 +1581,17 @@ async function offRoute(){
   try{await route(false)}finally{rerouting=false}
 }
 // ---------- Navigation ----------
-async function startNav(){
+async function startNav(preview){
   if(!R)return;
-  nav=true;follow=true;lockCam();recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");applyClosed();
+  navPreview=!!preview;nav=true;follow=true;lockCam();recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");applyClosed();
   ["top","card","res"].forEach(i=>$(i).classList.add("hide"));$("nb").classList.add("hide");
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
   if(pos)onPos(pos,null,null);
-  if(shareWith.length)startTrip(shareWith).then(toast);
+  if(shareWith.length&&!preview)startTrip(shareWith).then(toast);
 }
 function stopNav(){
-  nav=false;stopSim();stopTrip();document.body.classList.remove("nav");applyClosed();
+  nav=false;stopSim();if(navPreview){navPreview=false;const r=simReal;simReal=null;if(r)setTimeout(()=>onPos(r,null,null),0)}stopTrip();document.body.classList.remove("nav");applyClosed();
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
   $("top").classList.remove("hide");
   try{wl?.release();wl=null}catch(e){}
@@ -1600,7 +1600,7 @@ function stopNav(){
 }
 
 function startSim(){
-  if(!R)return;stopSim();document.body.classList.add("sim");
+  if(!R)return;stopSim();if(!simReal)simReal=pos&&pos.slice();document.body.classList.add("sim");
   let i=0,cur=R.coords[0].slice();const v=14;
   sim=setInterval(()=>{
     let step=v*0.25;
@@ -2422,7 +2422,7 @@ async function startTrip(ids){
 }
 async function stopTrip(){if(!myTrip)return;const id=myTrip.id;myTrip=null;shareUI();try{await sb.from("trips").update({active:false}).eq("id",id)}catch(e){}}
 async function tickTrip(){
-  if(!myTrip||!nav||!pos||Date.now()-tripTick<20000)return;tripTick=Date.now();
+  if(navPreview||!myTrip||!nav||!pos||Date.now()-tripTick<20000)return;tripTick=Date.now();
   const left=R?Math.max(0,R.len-curPos(R).d):null,sec=R?(left/Math.max(1,R.len))*(ttInfo?.time||R.dur):0;
   await sb.from("trips").update({lng:+pos[0].toFixed(5),lat:+pos[1].toFixed(5),eta:new Date(Date.now()+sec*1000).toISOString(),remaining_m:left==null?null:Math.round(left)}).eq("id",myTrip.id);
 }
@@ -2581,7 +2581,7 @@ function cvRefresh(){ // changement réel du convoi : bandeau + panneau
   cvBarTxt();if(!$("hub").classList.contains("hide")&&!thread)renderHub();
 }
 function cvSend(force){
-  if(!cvChan||!pos||!user)return;const now=Date.now();
+  if(navPreview||!cvChan||!pos||!user)return;const now=Date.now();
   const moved=!cvSent||dist(cvSent,pos)>15;
   if(!force&&(now-cvLastSend<(moved?2000:10000)))return;
   cvLastSend=now;cvSent=pos.slice();
@@ -2974,7 +2974,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797635297";
+const APP_VER="1797635753";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
@@ -3008,7 +3008,7 @@ map.on("dragstart",()=>menuOpen(false));
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
 $("nb").addEventListener("submit",e=>{e.preventDefault();const v=$("nbi").value.trim();if(!v||!dest)return;addFav(v,dest);destName=v;$("ct").textContent=v;$("nb").classList.add("hide");$("nbi").blur()});
 $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
-$("bDemo").onclick=()=>{startNav();startSim()};$("simStop").onclick=()=>{stopSim();if(nav)stopNav()};
+$("bDemo").onclick=()=>{startNav(true);startSim()};$("simStop").onclick=()=>{stopSim();if(nav)stopNav()};
 $("bClr").onclick=clearDest;
 $("quit").onclick=stopNav;
 $("bRec").onclick=()=>{follow=true;recBtn();gpsDot();if(pos)lockCam()};
