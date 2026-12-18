@@ -1005,42 +1005,54 @@ function tripText(){
   p.push("Heure : "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+".");
   return p.join(" ");
 }
+let agentGen=0;
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.18);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.2)}catch(e){}}
 async function startAgent(first){
-  $("bMic").classList.add("on");toast("Connexion au copilote…");
+  const g=++agentGen;
+  $("bMic").classList.add("on");toast("Connexion à Lucia…");
   try{
     const {Conversation}=await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm");
-    conv=await Conversation.startSession({
+    if(g!==agentGen)return;
+    const c=await Conversation.startSession({
       agentId:AGENT_ID,connectionType:"webrtc",
       dynamicVariables:{amis:user?(friends.filter(f=>f.status==="accepted").map(f=>aliases[f.id]?aliases[f.id]+" (pseudo "+f.pseudo+")":f.pseudo).join(", ")||"Aucun ami pour l'instant"):"Pas connecté : les messages ne marchent pas",lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
       clientTools:tools,
-      onConnect:()=>{agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");toast("Lucia t'écoute")},
-      onDisconnect:()=>{agentOn=false;conv=null;$("bMic").classList.remove("on","agent");if(wakeOn)setTimeout(runWake,900)},
-      onError:e=>{console.warn(e);toast("Copilote : erreur de connexion")}
+      onConnect:()=>{if(g!==agentGen)return;agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");if(!(first&&first.length>2)){beep();toast("Lucia t'écoute")}},
+      onDisconnect:()=>{if(g!==agentGen)return;agentOn=false;conv=null;$("bMic").classList.remove("on","agent");if(wakeOn)setTimeout(runWake,900)},
+      onError:e=>{console.warn(e);toast("Lucia : erreur de connexion")}
     });
+    if(g!==agentGen){try{await c.endSession()}catch(e){}return}
+    conv=c;
     if(first&&first.length>2){try{conv.sendUserMessage(first)}catch(e){}}
   }catch(e){
-    console.warn(e);agentOn=false;conv=null;$("bMic").classList.remove("on","agent");
+    console.warn(e);if(g!==agentGen)return;agentOn=false;conv=null;$("bMic").classList.remove("on","agent");
     toast("Copilote indisponible, je passe en vocal simple");
     if(first&&first.length>2)command(first);else listen();
     if(wakeOn)setTimeout(runWake,1500);
   }
 }
-async function stopAgent(){try{await conv?.endSession()}catch(e){}conv=null;agentOn=false;$("bMic").classList.remove("on","agent");toast("Copilote coupé")}
+async function stopAgent(quiet){agentGen++;const c=conv;conv=null;agentOn=false;$("bMic").classList.remove("on","agent");try{await c?.endSession()}catch(e){}if(!quiet)toast("Lucia coupée")}
 
 // ---------- Mot de réveil : « Lucia » ----------
 const WAKE=/\b(lucia|lucie|lucya|luzia|loucia|lussia)\b/;
+// phrases de trajet qui déclenchent Lucia sans dire son nom (mains libres seulement)
+const INTENT=/\b(itineraire|trajet|chemin|emmene moi|amene moi|guide moi|conduis moi|aller (a|au|aux|chez|vers)|je (veux|dois|vais) aller|on va (a|au|chez)|direction|le plus (court|rapide|proche)|la plus (courte|rapide|proche)|on arrive quand|c est (encore )?loin|lance (le gps|la navigation|la nav)|mets (moi )?un point|y a (la )?police|il y a (la )?police|controle de police)\b/;
 let wakeOn=false,wakeRec=null;
 function startWake(){
   if(!SR){toast("Mains libres indisponible sur ce navigateur : ouvre Blip dans Safari");return}
-  wakeOn=true;$("bWake").classList.add("agent");toast("Mains libres : dis « Lucia »");runWake();
+  wakeOn=true;$("bWake").classList.add("agent");toast("Mains libres : dis « Lucia », ou demande un trajet");runWake();
 }
-function stopWake(){wakeOn=false;$("bWake").classList.remove("agent");const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}toast("Mains libres coupé")}
+function stopWake(){wakeOn=false;$("bWake").classList.remove("agent");const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}stopAgent(true);toast("Mains libres coupé")}
 function runWake(){
   if(!wakeOn||conv||agentOn||wakeRec||document.hidden)return;
   const r=new SR();wakeRec=r;r.lang="fr-FR";r.continuous=true;r.interimResults=true;
   r.onresult=e=>{
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=norm(e.results[i][0].transcript),m=t.match(WAKE);
+      if(!m&&e.results[i].isFinal&&t.split(" ").length>=3&&INTENT.test(t)){
+        r.onend=null;wakeRec=null;try{r.abort()}catch(x){}
+        setTimeout(()=>startAgent(e.results[i][0].transcript.trim()),250);return;
+      }
       if(m){
         const rest=t.slice(m.index+m[0].length).trim();
         // phrase complète : on attend la fin si la commande suit encore
@@ -1397,7 +1409,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797605245";
+const APP_VER="1797605604";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
