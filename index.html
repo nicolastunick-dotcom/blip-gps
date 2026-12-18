@@ -345,7 +345,43 @@ b,strong{font-weight:700}
 .maplibregl-popup.poip .maplibregl-popup-content{background:linear-gradient(155deg,rgba(255,255,255,.14),rgba(255,255,255,0) 55%),var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-radius:22px;box-shadow:var(--sh),inset 0 1px 0 var(--hi)}
 .pp-n{font-family:var(--fd);font-weight:700}
 .mk b,.fav b,.tmk b{font-weight:700}
-#side button{flex:none}#side.fit{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#side.fit::-webkit-scrollbar{display:none}
+#side button{flex:none}
+/* --- Passe 2 : icônes, marqueurs, finitions --- */
+.si svg{width:18px;height:18px}
+.si{background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0))!important;background-blend-mode:normal}
+/* Marqueurs : pastille brillante + étiquette en verre */
+.mk i,.tmk i,.fav i,.rmk{background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);}
+.mk i{-webkit-text-fill-color:#fff;width:32px;height:32px;border-width:2.5px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 18px currentColor}
+.mk.police i{background-image:none}
+.mk b,.tmk b,.fav b{margin-top:4px;padding:2px 8px;border-radius:999px;background:rgba(18,10,38,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);text-shadow:none;font-size:11px;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.mk b:empty,.tmk b:empty,.fav b:empty{display:none}
+.tmk i{box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 14px #1fbf7a}
+.fav i{width:24px;height:24px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 3px 8px rgba(0,0,0,.45)}
+.rmk{width:36px;height:36px;border-width:2.5px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 16px currentColor}
+/* Épingle de destination */
+.wp{width:34px;height:44px;border:0;border-radius:0;background:none;box-shadow:none;position:relative;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5)) drop-shadow(0 0 12px var(--acc))}
+.wp::before{content:"";position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);transform-origin:50% 50%;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));border:3px solid #fff;box-sizing:border-box;top:1px}
+.wp i{position:absolute;left:11px;top:12px;width:12px;height:12px;border-radius:50%;background:#fff;z-index:1}
+.wp::after{content:"";position:absolute;left:13px;bottom:-3px;width:8px;height:4px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(1px)}
+/* Résultats de recherche : icône repère */
+#res>button,#res .fr>button:first-child{position:relative;padding-left:52px}
+#res>button::before,#res .fr>button:first-child::before{content:"";position:absolute;left:14px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:9px;
+  background:var(--glass3) no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z'/%3E%3Ccircle cx='12' cy='10' r='2.3'/%3E%3C/svg%3E");box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+#res .fr>button:first-child::before{background-color:rgba(255,200,61,.22);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z' fill='%23ffc83d'/%3E%3C/svg%3E")}
+#res button:last-child,#res .fr:last-child{border-bottom:0}
+#res .fr .x{padding-left:0}
+/* Compte / messages */
+#auth .row button{white-space:nowrap;font-weight:700}
+#auth .pri,.hbtn.p{box-shadow:0 8px 18px -8px color-mix(in srgb,var(--acc) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.4)}
+.kinds button{border-radius:999px}
+.kinds button.on{border-color:transparent;background:linear-gradient(90deg,var(--acc),var(--acc2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.hrow .av{box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 8px -3px rgba(0,0,0,.5)}
+.hrow .dot{box-shadow:0 0 8px var(--acc)}
+#hubCompose input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
+.tsi i{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 3px 8px -3px rgba(0,0,0,.5)}
+
+#side.fit{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#side.fit::-webkit-scrollbar{display:none}
 #eta{gap:4px;padding:8px}
 #spdb{width:50px;height:50px;border-width:2.5px}#spd{font-size:19px}#spdb small{font-size:8px}
 #lim{width:36px;height:36px;border-width:4px}#lim b{font-size:13px}
@@ -721,7 +757,8 @@ const VEH={arrow:["Flèche",'<svg viewBox="0 0 40 40" width="36" height="36"><pa
 meEl.innerHTML=(VEH[cfg.vehicle]||VEH.arrow)[1];
 const meM=new maplibregl.Marker({element:meEl,rotationAlignment:"map",pitchAlignment:"map"});
 const wpEl=document.createElement("div");wpEl.className="wp";
-const wpM=new maplibregl.Marker({element:wpEl});
+wpEl.innerHTML="<i></i>";
+const wpM=new maplibregl.Marker({element:wpEl,anchor:"bottom"});
 
 // ---------- Outils ----------
 const rad=d=>d*Math.PI/180;
@@ -1194,7 +1231,7 @@ function drawFavs(){
   favMs.forEach(m=>m.remove());
   favMs=favs.map(f=>{const el=document.createElement("div");el.className="fav";
     const i=document.createElement("i");i.textContent="★";const b=document.createElement("b");b.textContent=f.name;el.append(i,b);
-    return new maplibregl.Marker({element:el,anchor:"top",offset:[0,-11]}).setLngLat(f.ll).addTo(map)});
+    return new maplibregl.Marker({element:el,anchor:"top",offset:[0,-12]}).setLngLat(f.ll).addTo(map)});
 }
 drawFavs();
 function addFav(name,ll){
@@ -1215,7 +1252,7 @@ function showFavs(){
   if(!favs.length){const b=document.createElement("button");b.textContent="Aucun lieu enregistré : pose un point puis ★";box.append(b)}
   favs.forEach((f,k)=>{
     const row=document.createElement("div");row.className="fr";
-    const b=document.createElement("button"),n=document.createElement("b");n.textContent="★ "+f.name;b.append(n);b.style.flex="1";
+    const b=document.createElement("button"),n=document.createElement("b");n.textContent=f.name;b.append(n);b.style.flex="1";
     b.onclick=()=>{if(!pos)return toast("Place d'abord ta position");setDest(f.ll,f.name)};
     const x=document.createElement("button");x.className="x";x.textContent="✕";x.setAttribute("aria-label","Supprimer "+f.name);
     x.onclick=()=>{const g=favs[k];favs.splice(k,1);saveFavs();cloudDel(g);showFavs();showFavs()};
@@ -2132,9 +2169,9 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake(
 map.on("style.load",()=>{try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}addTraffic()});
 setInterval(()=>{if(cfg.mapStyle==="auto"&&autoTheme()!==theme)applyCfg()},300000);
 
-const SICON={g:["#22b8ff","⚙"],m:["#2fa84f","▦"],v:["#ff8a00","♪"],n:["#5a6cff","➜"],car:["#1fa7a7","◆"],a:["#ff3fb4","!"],f:["#2fa84f","⛽"],s:["#e5354f","◷"],c:["#a24ee0","☺"],i:["#7d8792","i"]};
+const SICON={g:["#22b8ff",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'],m:["#2fa84f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>'],v:["#ff8a00",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>'],n:["#5a6cff",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 20l-8-4-8 4z"/></svg>'],car:["#1fa7a7",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v-4l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4"/><path d="M4 12h16v4H4zM6.5 16v2.5M17.5 16v2.5"/></svg>'],a:["#ff3fb4",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>'],f:["#2fa84f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7.5 8h4"/><path d="M14 10.5h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/></svg>'],s:["#e5354f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 15.5 9"/><circle cx="12" cy="14" r="1.2" fill="#fff"/></svg>'],c:["#a24ee0",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>'],i:["#7d8792",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>']};
 function sRow(icon,title,sub,right,onclick){
-  const r=el(onclick?"button":"div","sr"),ic=el("div","si",SICON[icon][1]);ic.style.background=SICON[icon][0];
+  const r=el(onclick?"button":"div","sr"),ic=el("div","si");ic.innerHTML=SICON[icon][1];ic.style.background=SICON[icon][0];
   const t=el("div","tx");t.append(el("b",null,title));if(sub)t.append(el("span",null,sub));r.append(ic,t);if(right)r.append(right);if(onclick)r.onclick=onclick;return r;
 }
 function sw(key,after){const b=el("button","sw"+(cfg[key]?" on":""));b.setAttribute("role","switch");b.setAttribute("aria-checked",!!cfg[key]);
@@ -2213,7 +2250,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797615349";
+const APP_VER="1797615579";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
