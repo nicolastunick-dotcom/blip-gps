@@ -532,9 +532,11 @@ const $=id=>document.getElementById(id);
 
 // ---------- Palettes ----------
 const P={
-  neon:{land:"#1a1033",urban:"#221443",park:"#173d3c",water:"#0b5d80",minor:"#4d3c80",major:"#ff7ac6",hwy:"#ffb347",casing:"#0b0620",bld:"#30205a",rail:"#6a5a9a",label:"#ffe9f8",halo:"#12082a",route:"#22f2ff",acc:"#ff3fb4"},
+  neon:{glow:true,land:"#170b30",urban:"#1f1042",park:"#0f3b3d",sand:"#3a1d47",water:"#05406a",shore:"#22f2ff",minor:"#5c4296",major:"#ff4fa8",hwy:"#ff9d3c",casing:"#0a0418",bld:"#1f1342",bldTop:"#3e2470",rail:"#6a5a9a",label:"#ffeaf7",halo:"#12062a",route:"#22f2ff",acc:"#ff3fb4",
+    sky:{"sky-color":"#170a3a","sky-horizon-blend":.55,"horizon-color":"#ff4f9a","horizon-fog-blend":.6,"fog-color":"#3b1760","fog-ground-blend":.35}},
   sat:{sat:true,land:"#000",casing:"#000",major:"#ffffff",hwy:"#f2c14e",minor:"#fff",rail:"#ddd",bld:"#000",park:"#000",urban:"#000",water:"#000",label:"#ffffff",halo:"#000000",route:"#ff3fb4",acc:"#ff3fb4"},
-  jour:{land:"#46586a",urban:"#506273",park:"#4f7358",water:"#2f7fb8",minor:"#8ea0ae",major:"#f4f6f8",hwy:"#f2c14e",casing:"#2b3845",bld:"#5d6f80",rail:"#7b8a96",label:"#ffffff",halo:"#25313c",route:"#c43cff",acc:"#c43cff"}
+  jour:{land:"#f1e7dc",urban:"#f4e9e3",park:"#9fdaa6",sand:"#f8e6b8",water:"#3cc8d8",shore:"#ffffff",minor:"#ffffff",major:"#ffa66b",hwy:"#ff6a5c",casing:"#cfa8b4",bld:"#ead3dd",bldTop:"#fbeef3",rail:"#b28aa0",label:"#3a1838",halo:"#fff6f0",route:"#c43cff",acc:"#c43cff",
+    sky:{"sky-color":"#4fc3f0","sky-horizon-blend":.5,"horizon-color":"#ffd3b5","horizon-fog-blend":.5,"fog-color":"#f6d9cc","fog-ground-blend":.3}}
 };
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
@@ -691,21 +693,24 @@ function style(p){
       {id:"bg",type:"background",paint:{"background-color":p.land}},
       {id:"lu",type:"fill",source:"o","source-layer":"landuse",filter:cls(["residential","commercial","industrial","retail","neighbourhood"]),paint:{"fill-color":p.urban}},
       {id:"lc",type:"fill",source:"o","source-layer":"landcover",filter:cls(["grass","wood","farmland"]),paint:{"fill-color":p.park,"fill-opacity":.6}},
+      {id:"sand",type:"fill",source:"o","source-layer":"landcover",filter:cls(["sand","beach"]),paint:{"fill-color":p.sand||p.land}},
       {id:"park",type:"fill",source:"o","source-layer":"park",paint:{"fill-color":p.park,"fill-opacity":.8}},
       {id:"water",type:"fill",source:"o","source-layer":"water",paint:{"fill-color":p.water}},
       {id:"ww",type:"line",source:"o","source-layer":"waterway",paint:{"line-color":p.water,"line-width":W(1,6)}},
+      {id:"shore",type:"line",source:"o","source-layer":"water",paint:{"line-color":p.shore||p.water,"line-opacity":p.glow?.45:.7,"line-width":W(.6,3),"line-blur":p.glow?1.5:.5}},
       {id:"cas",type:"line",source:"o","source-layer":"transportation",filter:cls(["motorway","trunk","primary","secondary","tertiary","minor","service"]),
         layout:{"line-cap":"round","line-join":"round"},
         paint:{"line-color":p.casing,"line-width":["interpolate",["exponential",1.6],["zoom"],
           10,["match",["get","class"],"motorway",2.6,MAJ,2,1],
           18,["match",["get","class"],"motorway",30,MAJ,25,18]]}},
+      ...(p.glow?[road("majg",MAJ,p.major,4,44,{"line-blur":W(3,22),"line-opacity":.32}),road("hwyg",["motorway"],p.hwy,5,52,{"line-blur":W(4,26),"line-opacity":.38})]:[]),
       road("min",["minor","service"],p.minor,.6,14),
       road("maj",MAJ,p.major,1,20),
       road("hwy",["motorway"],p.hwy,1.4,24),
       road("rail",["rail"],p.rail,.6,3,{"line-dasharray":[3,3]}),
       {id:"bld",type:"fill-extrusion",source:"o","source-layer":"building",minzoom:14,
-        paint:{"fill-extrusion-color":p.bld,"fill-extrusion-height":["coalesce",["get","render_height"],8],
-          "fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":.9}},
+        paint:{"fill-extrusion-color":p.bldTop?["interpolate",["linear"],["coalesce",["get","render_height"],8],6,p.bld,60,p.bldTop]:p.bld,"fill-extrusion-vertical-gradient":true,"fill-extrusion-height":["coalesce",["get","render_height"],8],
+          "fill-extrusion-base":["coalesce",["get","render_min_height"],0],"fill-extrusion-opacity":p.glow?.82:.9}},
       {id:"rn",type:"symbol",source:"o","source-layer":"transportation_name",minzoom:13,
         layout:{"symbol-placement":"line","text-field":NAME,"text-font":["Noto Sans Regular"],"text-size":12},
         paint:{"text-color":p.label,"text-halo-color":p.halo,"text-halo-width":1.5}},
@@ -721,8 +726,9 @@ function style(p){
           "text-offset":[0,1.5],"text-anchor":"top","text-optional":true},
         paint:{"text-color":p.label,"text-halo-color":p.halo,"text-halo-width":1.5}}
     ]};
+  if(p.sky)st.sky=p.sky;
   if(p.sat){
-    st.layers=st.layers.filter(l=>!["lu","lc","park","water","ww","bld","min"].includes(l.id));
+    st.layers=st.layers.filter(l=>!["lu","lc","sand","park","water","ww","shore","bld","min"].includes(l.id));
     st.layers.splice(1,0,{id:"sat",type:"raster",source:"s"});
     st.layers.forEach(l=>{if(["cas","maj","hwy"].includes(l.id))l.paint["line-opacity"]=.75});
   }
@@ -2250,7 +2256,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797615579";
+const APP_VER="1797615747";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
