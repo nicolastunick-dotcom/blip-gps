@@ -1228,7 +1228,7 @@ let OHlib=null;
 async function ohInfo(v){
   const out={lines:v.split(/\s*;\s*/).map(x=>x.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off)\b/g,m=>OHDAY[m]).replace(/24\/7/,"24 h/24, 7 j/7")),open:null,next:null};
   try{
-    OHlib=OHlib||(await import("https://cdn.jsdelivr.net/npm/opening_hours@3.16.0/+esm")).default;
+    OHlib=OHlib||(await import("./vendor/opening_hours-3.16.0.mjs")).default;
     const o=new OHlib(v,{address:{country_code:"fr"}}),now=new Date();
     out.open=o.getState(now);out.next=o.getNextChange(now);
     try{out.lines=o.prettifyValue({conf:{locale:"fr"}}).split(/\s*;\s*/)}catch(e){}
@@ -1994,7 +1994,7 @@ async function startAgent(first){
     if(g!==agentGen)return;
     if(!tk){agentGen++;$("bMic").classList.remove("on");toast("Lucia premium n'est pas disponible pour l'instant : je reste en commandes vocales");if(first&&first.length>2)command(first);return}
     if(tk==="premium"){agentGen++;$("bMic").classList.remove("on");openPay("Lucia, la copilote IA, est réservée au Premium. Les commandes vocales simples restent gratuites.");if(first&&first.length>2)command(first);return}
-    const {Conversation}=await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm");
+    const {Conversation}=await import("./vendor/elevenlabs-client-1.39.0.mjs");
     if(g!==agentGen)return;
     const c=await Conversation.startSession({
       conversationToken:tk,connectionType:"webrtc",
@@ -2057,7 +2057,7 @@ const SB_URL="https://afhdqtedjdghizlhsiqi.supabase.co",SB_KEY="sb_publishable_2
 let sb=null,user=null,hinted=false,hubMe=()=>null;
 async function sbInit(){
   try{
-    const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
+    const {createClient}=await import("./vendor/supabase-js-2.120.0.mjs");
     sb=createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
     const {data}=await sb.auth.getSession();await setUser(data.session?.user||null);
     if(!user&&pendingJoin())openJoin(pendingJoin());
@@ -2990,7 +2990,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797636355";
+const APP_VER="1797636594";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 

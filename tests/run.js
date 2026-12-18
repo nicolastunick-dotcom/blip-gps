@@ -47,8 +47,8 @@ async function open(ctx, opts = {}) {
   p.on("pageerror", (e) => p.errors.push(e.message));
   await p.route("**/*", (r) => {
     const u = r.request().url();
-    if (u.startsWith(BASE)) return r.continue();
     if (/supabase-js/.test(u)) return r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: opts.sb ? FAKE_SB.replace('let U = JSON.parse(localStorage.getItem("fake-user") || "null")', opts.sb === "guest" ? "let U = null" : 'let U = JSON.parse(localStorage.getItem("fake-user") || "null")') : "throw 0" });
+    if (u.startsWith(BASE)) return r.continue();
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: PHOTON });
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
