@@ -298,7 +298,7 @@ const P={
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
 if(!P[theme])theme="neon";
-const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
+const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
 let cfg={...CFG_DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem("blip-cfg")||"{}"))}catch(e){}
 const autoTheme=()=>{const h=new Date().getHours();return h>=7&&h<19?"jour":"neon"};
 theme=cfg.mapStyle==="auto"?autoTheme():(P[cfg.mapStyle]?cfg.mapStyle:"neon");
@@ -539,6 +539,27 @@ let ttOk=null,ttInfo=null;
 let ttP=null;function ttPing(){if(ttOk!==null)return Promise.resolve(ttOk);return ttP||(ttP=fetch(TT+"?mode=ping").then(r=>r.json()).then(j=>ttOk=!!j.ok).catch(()=>ttOk=false).finally(()=>ttP=null))}
 let jamGeo={type:"FeatureCollection",features:[]},jamT=0;
 function addTraffic(){if(!dest||!cfg.traffic){jamGeo={type:"FeatureCollection",features:[]};ttInfo=null;map.getSource("jam")?.setData(jamGeo)}}
+const JAMW={1:"Ralentissement",2:"Bouchon",3:"Gros bouchon",4:"Route fermée"};
+function sayDist(m){if(cfg.units==="mi"){const ft=m*3.281;return ft<1000?Math.round(ft/100)*100+" pieds":(Math.round(m/1609*10)/10+"").replace(".",",")+" miles"}
+  if(m<1000)return Math.max(50,Math.round(m/50)*50)+" mètres";const k=Math.round(m/100)/10;return (k+"").replace(".",",")+(k>=2?" kilomètres":" kilomètre")}
+function sayQ(t){try{if(agentOn){toast(t);return}const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}}
+function jamVoice(cd){
+  if(!R||!R.jams||!cfg.traffic)return;
+  for(const J of R.jams){
+    const ahead=J.at-cd;if(J.end<cd)continue;
+    let key=null;
+    if(ahead<=0&&!J.said.in&&!J.said.near)key="in";
+    else if(ahead>0&&ahead<=300)key="near";
+    else if(ahead>300&&ahead<=1000)key="far";
+    if(!key||J.said[key]||(key==="far"&&J.said.near))continue;
+    J.said[key]=true;if(key==="near")J.said.far=true;
+    const what=JAMW[J.lvl]||"Bouchon",len=J.end-J.at,lost=J.delay>=60?", environ "+Math.round(J.delay/60)+" minute"+(J.delay>=120?"s":"")+" de perdue"+(J.delay>=120?"s":""):"";
+    const t=J.lvl===4?(key==="in"?"Attention, route fermée.":"Attention, dans "+sayDist(ahead)+", la route est fermée."):
+      key==="in"?what+" sur "+sayDist(Math.max(50,len))+lost+".":"Dans "+sayDist(ahead)+", "+what.toLowerCase()+" sur "+sayDist(Math.max(50,len))+lost+".";
+    toast(t);if(cfg.jamVoice)sayQ(t);
+    break;
+  }
+}
 async function trafficInfo(){
   if(!cfg.traffic||!pos||!dest||!R||!await ttPing())return addTraffic();
   const d0=dest,R0=R,c=R.coords,step=Math.max(1,Math.ceil(c.length/150)),pts=[];
@@ -548,6 +569,8 @@ async function trafficInfo(){
     jamT=Date.now();
     const j=await (await fetch(TT+"?mode=jams",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pts})})).json();
     if(dest!==d0||R!==R0||!j.time)return;ttInfo=j;
+    const near=p=>{let bi=0,bd=1e18;for(let i=0;i<c.length;i++){const d=(c[i][0]-p[0])**2+(c[i][1]-p[1])**2;if(d<bd){bd=d;bi=i}}return R.cum[bi]};
+    R.jams=(j.jams||[]).map(x=>({lvl:x.lvl,delay:x.delay||0,at:near(x.coords[0]),end:near(x.coords[x.coords.length-1]),said:{}})).filter(x=>x.end>=x.at).sort((a,b)=>a.at-b.at);
     jamGeo={type:"FeatureCollection",features:(j.jams||[]).map(x=>({type:"Feature",properties:{lvl:x.lvl},geometry:{type:"LineString",coordinates:x.coords}}))};
     map.getSource("jam")?.setData(jamGeo);
     if(nav)return;
@@ -750,6 +773,7 @@ function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$
 function progress(){
   if(!R||!pos)return;
   const {d:cd,off}=curPos(R);
+  if(nav)jamVoice(cd);
   const st=R.steps;
   // prochaine manœuvre devant nous
   let i=st.findIndex((x,k)=>k>0&&R.mD[k]>cd+8);if(i<0)i=st.length-1;
@@ -1407,6 +1431,7 @@ function setMap(){page("Affichage de la carte",B=>{
 function setVoice(){page("Voix et son",B=>{
   B.append(group(
     swRow("v","Guidage vocal","Annonce les directions","voice"),
+    swRow("v","Alertes bouchons à voix haute","« Dans 300 mètres, bouchon… »","jamVoice"),
     swRow("v","Alertes virages à voix haute","« Attention, virage serré… »","curveVoice"),
     swRow("v","Alerte de vitesse à voix haute","Annonce la limite si tu la dépasses","limitVoice"),
     swRow("v","Lire les messages reçus","Lit les messages de tes amis","msgVoice")));
@@ -1439,7 +1464,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797610728";
+const APP_VER="1797610805";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
