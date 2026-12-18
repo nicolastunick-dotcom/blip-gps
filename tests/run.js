@@ -60,8 +60,9 @@ async function open(ctx, opts = {}) {
   });
   await p.addInitScript((o) => {
     localStorage.setItem("blip-cfg", JSON.stringify({ voice: false, mapStyle: "neon" }));
+    if (!o.firstRun) localStorage.setItem("blip-onb", "1");
     if (o.user && !sessionStorage.getItem("t-init")) { sessionStorage.setItem("t-init", 1); localStorage.setItem("fake-user", JSON.stringify({ id: o.user, email: o.user + "@test" })); }
-  }, { user: opts.user });
+  }, { user: opts.user, firstRun: opts.firstRun });
   await p.goto(BASE + "index.html" + (opts.query || ""));
   await p.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 8000 });
   await p.waitForTimeout(800);
@@ -203,6 +204,27 @@ function along(c, d) {
     check(/Invitation/.test(await txt(B, "#cvBar")), "l'invité n'a pas rejoint le convoi");
     await A.waitForTimeout(2500);
     check((await A.locator(".cvrow").allInnerTexts()).some((t) => /invite01/.test(t)), "le chef ne voit pas l'invité dans la liste");
+    await ctx.close();
+  });
+
+  await test("Première ouverture : accueil une seule fois", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { firstRun: true });
+    await p.locator("#onb").waitFor({ state: "visible", timeout: 4000 });
+    await p.click("#onbGo");
+    await p.reload(); await p.waitForTimeout(3500);
+    check(!(await p.locator("#onb").isVisible()), "l'accueil revient à chaque ouverture");
+    await ctx.close();
+  });
+
+  await test("« Convoi » depuis la carte du trajet : crée le convoi vers la destination", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u1" });
+    await p.evaluate(() => localStorage.removeItem("fakedb"));
+    await searchAndPick(p); await p.locator("#bConv").waitFor({ state: "visible", timeout: 6000 });
+    await p.click("#bConv"); await p.waitForTimeout(1200);
+    check(/Vers Mairie de Guise/.test(await txt(p, "#cvTxt")), "le convoi n'a pas été créé avec la destination");
+    const c = await p.evaluate(() => JSON.parse(localStorage.getItem("fakedb")).convoys[0]);
+    check(c && c.dest_lng != null, "destination absente du convoi");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
   });
 

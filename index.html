@@ -303,6 +303,7 @@ b,strong{font-weight:700}
 .go::before{content:"";position:absolute;inset:0 0 50% 0;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0));pointer-events:none}
 .ib{border-radius:18px}
 #crow2 button{border-radius:14px;font-weight:700}
+#crow2 button{min-width:0;padding:4px 2px;font-size:11.5px;flex-direction:column;gap:3px;height:50px;line-height:1}#crow2 button svg{width:18px;height:18px;flex:none}#crow2 button b{line-height:18px}
 
 /* Micro */
 #bMic{width:62px;height:62px;box-shadow:0 12px 28px -6px color-mix(in srgb,var(--acc) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.18)}
@@ -429,6 +430,12 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
 #joinSh h2{font:800 26px/1.1 var(--fd);text-transform:uppercase;margin:6px 0}
 #joinSh .cvcode{margin:12px 0}#joinSh p{color:var(--mute);font-size:14px;margin:6px 0 14px}
 #joinSh .hin{margin-bottom:10px}#joinSh .lnk{background:none;color:var(--mute);text-decoration:underline;font-size:13px;margin-top:8px}
+
+#onb{position:fixed;inset:0;z-index:32;display:grid;place-items:center;background:rgba(5,2,15,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);padding:16px}
+#onb>div{width:min(420px,100%);padding:24px 20px 16px;border-radius:26px;text-align:center}
+#onb h2{font:800 26px/1.1 var(--fd);text-transform:uppercase;margin:14px 0 10px}
+#onb ul{list-style:none;padding:0;margin:0 0 16px;text-align:left}#onb li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:15px;border-bottom:1px solid var(--line)}
+#onb li i{font-style:normal;font-size:20px}#onb .hbtn{width:100%;height:48px;font-size:16px}#onb .fine{font-size:12px;color:var(--mute);margin:10px 0 0}
 /* ---------- Premium ---------- */
 #pay{position:fixed;inset:0;z-index:30;display:grid;place-items:end center;background:rgba(5,2,15,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #pay>div{width:min(460px,100%);margin:0 8px calc(env(safe-area-inset-bottom) + 8px);padding:20px 18px 16px;border-radius:26px;max-height:92vh;overflow:auto}
@@ -527,6 +534,17 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
   <button id="aDel" class="hide" type="button" style="margin-top:10px;font-size:12px;color:#ff6b8a;background:none;text-decoration:underline">Supprimer mon compte et mes données</button>
   <div id="amsg"></div>
 </form>
+<div id="onb" class="hide"><div class="glass">
+  <img src="icon-180.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 0 30px #ff2bd666">
+  <h2>Bienvenue sur Blip</h2>
+  <ul>
+    <li><i>🔎</i><span><b>Dis où tu vas</b> : tape une adresse ou appuie sur le micro.</span></li>
+    <li><i>⚠️</i><span><b>Vois et signale</b> accidents, bouchons, travaux, en direct.</span></li>
+    <li><i>🚗</i><span><b>Roule en convoi</b> : invite tes potes, voyez-vous tous sur la carte, personne ne se perd.</span></li>
+  </ul>
+  <button class="hbtn p" id="onbGo" type="button">C'est parti</button>
+  <p class="fine">Version de test : dis-nous ce qui cloche !</p>
+</div></div>
 <div id="joinSh" class="hide"><div class="glass">
   <div style="font-size:40px">🚗🚙🏍️</div><h2>On t'attend !</h2><p>Tu es invité dans un convoi Blip : tu verras les voitures du groupe en direct.</p>
   <div class="cvcode" id="joinCode">------</div>
@@ -583,7 +601,7 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
       <button class="ib" id="bName" aria-label="Enregistrer ce lieu"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg></button>
       <button class="ib" id="bClr" aria-label="Effacer le point"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div id="crow2" class="hide"><button id="bPlan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planifier</button><button id="bShareR"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg><span id="shareLab">Partager</span></button><button id="bPark"><b style="font:800 15px var(--fb);color:#4da3ff">P</b>Parking</button></div>
+    <div id="crow2" class="hide"><button id="bPlan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planifier</button><button id="bShareR"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg><span id="shareLab">Partager</span></button><button id="bPark"><b style="font:800 15px var(--fb);color:#4da3ff">P</b>Parking</button><button id="bConv"><svg viewBox="0 0 24 24" fill="none" stroke="#ff2bd6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h7l1-3h3l1 3h6"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/><path d="M5 11l2-4h4"/></svg>Convoi</button></div>
     <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h">OK</button></form>
   </div>
   <div id="eta" class="glass hide">
@@ -2299,6 +2317,19 @@ $("joinForm").onsubmit=async e=>{e.preventDefault();const p=$("joinPseudo").valu
   $("joinSh").classList.add("hide");toast("C'est parti, je te connecte au convoi…")};
 $("joinAcc").onclick=()=>{$("joinSh").classList.add("hide");$("bAcc").click()};
 $("joinNo").onclick=()=>{$("joinSh").classList.add("hide");setPending(null)};
+
+// ---------- Accueil (première ouverture seulement) ----------
+setTimeout(()=>{try{if(localStorage.getItem("blip-onb")||pendingJoin()||!$("joinSh").classList.contains("hide"))return}catch(e){return}
+  $("onb").classList.remove("hide")},1700);
+$("onbGo").onclick=()=>{$("onb").classList.add("hide");try{localStorage.setItem("blip-onb","1")}catch(e){}};
+// ---------- « Partir en convoi » depuis la carte du trajet ----------
+$("bConv").onclick=async()=>{
+  if(!dest)return toast("Choisis d'abord la destination");
+  if(!sb)return toast("Connexion au serveur… réessaie dans un instant");
+  if(!user){toast("Connecte-toi pour lancer un convoi (gratuit)");$("bAcc").click();return}
+  if(CV){if(cvLead()){await cvSetPoint("dest");cvShare()}else toast("Tu es déjà dans le convoi « "+CV.name+" »");return}
+  await cvCreate(("Vers "+(destName||"la destination")).slice(0,40));
+};
 // ---------- Convoi : rouler à plusieurs ----------
 // Positions envoyées sur un canal temps réel PRIVÉ (seuls les membres, vérifiés par le serveur, le reçoivent).
 // Rien n'est stocké : quand le convoi s'arrête, les positions n'existent plus nulle part.
@@ -2738,7 +2769,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797633175";
+const APP_VER="1797633340";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
