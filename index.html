@@ -1210,8 +1210,24 @@ async function luciaLocal(raw){
     return true}
   // messages
   if(/\b(lis|lire|j ai des|nouveaux?|des) (mes )?messages?\b/.test(s)){luciaSay(String(await readMsgsForAgent()).replace(/[«»]/g,""));return true}
-  const msg=s.match(/\b(?:previens|dis a|envoie (?:un message )?a|ecris a)\s+(.+?)\s+(?:que|qu)\s+(.+)$/);
-  if(msg&&!/\b(police|flics?|keufs?|gendarmes?|controle|radar|danger|accident)\b/.test(msg[2])){luciaSay(String(await sendMsgTo(msg[1],msg[2])).replace(/^Erreur ?: ?/,""));return true}
+  // messages : « envoie un message à Nico », « dis à Théo que j'arrive », « écris à Kevin : ok »
+  const mv=s.match(/^(?:(?:est ce que tu peux|tu peux|peux tu)\s+)?(?:envoie|envoyer|ecris|ecrire|dis|previens|prevenir|fais passer|transmets|message|texto)\b(?:\s+(?:un|le|ce|mon)?\s*(?:petit\s+)?(?:message|msg|sms|texto|mot))?(?:\s+(?:a|au|pour))?\s+(.+)$/);
+  if(mv&&!/\b(police|flics?|keufs?|gendarmes?|controle|radar)\b/.test(s)&&!/^(mon trajet|ma position|mon itineraire)/.test(mv[1])){
+    if(!sb||!user){luciaSay("Pour envoyer un message, il faut être connecté à ton compte Blip.");return true}
+    const w=mv[1].split(" ");let f=null,k=0;
+    const keysOf=x=>[(typeof aliases!=="undefined"&&aliases[x.id])||"",x.pseudo].filter(Boolean).map(norm);
+    for(let n=Math.min(3,w.length);n>=1&&!f;n--){const ph=w.slice(0,n).join(" ");const c=friends.find(x=>x.status==="accepted"&&keysOf(x).includes(ph));if(c){f=c;k=n}}
+    if(!f){const c=findFriend(w[0]);if(c){f=c;k=1}}
+    const acc=friends.filter(x=>x.status==="accepted");
+    if(!f){luciaSay(acc.length?"Je ne trouve pas "+w.slice(0,2).join(" ")+" dans tes amis. Tes amis : "+acc.slice(0,5).map(nameOf).join(", ")+".":"Tu n'as pas encore d'amis sur Blip. Ajoute-les avec leur pseudo, dans la bulle de messages.");return true}
+    const body=w.slice(k).join(" ").replace(/^(?:pour lui dire|pour dire|lui dire|de lui dire|que|qu|de|:)\s*/,"").replace(/^(?:que|qu)\s+/,"").trim();
+    if(body.length<2){lPend={type:"msg",f};luciaSay("Qu'est-ce que je dis à "+nameOf(f)+" ?");afterSpeech(()=>luciaListen());return true}
+    // retrouver le texte d'origine (accents, majuscules) à partir de la fin de la phrase
+    const W=s.split(" ").length,start=W-body.split(" ").length,toks=raw.trim().split(/\s+/);let acc2=0,from=toks.length;
+    for(let i=0;i<toks.length;i++){const n=norm(toks[i]).split(" ").filter(Boolean).length;if(acc2+n>start){from=i;break}acc2+=n}
+    let text=toks.slice(from).join(" ").replace(/^[:,\s]+/,"");if(norm(text)!==body)text=body;
+    text=text.charAt(0).toUpperCase()+text.slice(1);
+    luciaSay(String(await sendMsg(f,text.slice(0,500),"text",false)).replace(/^Erreur ?: ?/,""));return true}
   // choix d'itinéraire sur le trajet déjà posé
   const md=/\b(le|la) plus (court|courte)\b/.test(s)?"short":/\b(le|la) plus rapide\b/.test(s)?"fast":/\bsans (peage|autoroute|ferry)/.test(s)?"pref":"";
   const destPart=s.match(/\b(?:pour aller|pour me rendre|aller|jusqu|jusqu a|vers|direction)\s+(?:a |au |aux |chez |en )?(.+)$/);
@@ -1227,7 +1243,7 @@ async function luciaLocal(raw){
   let q=s.split(" ");while(q.length>1&&FILL.has(q[0]))q.shift();q=q.join(" ");
   const cat=CATS.some(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")))&&q.split(" ").length<=4;
   // un nom de lieu dit tout seul (« Carrefour Market de Guise », « Saint-Quentin »)
-  const CHAT=/\b(tu|t|te|toi|ton|ta|tes|je|j|moi|me|m|on|nous|vous|salut|bonjour|bonsoir|coucou|ca va|quoi|pourquoi|comment|qui|quand|combien|raconte|blague|histoire|penses|aimes|sais|peux|veux|est ce|c est|il fait|meteo|musique|chanson|hello|yo|wesh)\b/;
+  const CHAT=/\b(message|messages|sms|texto|envoie|envoyer|ecris|dis|previens|appelle|rappelle|lis|reponds|tu|t|te|toi|ton|ta|tes|je|j|moi|me|m|on|nous|vous|salut|bonjour|bonsoir|coucou|ca va|quoi|pourquoi|comment|qui|quand|combien|raconte|blague|histoire|penses|aimes|sais|peux|veux|est ce|c est|il fait|meteo|musique|chanson|hello|yo|wesh)\b/;
   const bare=!/\?\s*$/.test(raw)&&s.split(" ").length<=6&&!CHAT.test(s);
   if(isDest||findFav(q)||cat||bare){
     if(md)wantMode=md;
@@ -1237,9 +1253,13 @@ async function luciaLocal(raw){
   }
   return false;
 }
+let lPend=null;
 async function lucia(text){
   text=String(text||"").trim();
   if(!text){luciaListen();return}
+  if(lPend){const p=lPend;lPend=null;
+    if(/^(annule|laisse tomber|rien|non|stop|oublie)/.test(norm(text))){luciaSay("OK, j'annule.");return}
+    if(p.type==="msg"){luciaSay(String(await sendMsg(p.f,text.slice(0,500),"text",false)).replace(/^Erreur ?: ?/,""));if(wakeOn)afterSpeech(()=>runWake());return}}
   let handled=false;try{handled=await luciaLocal(text)}catch(e){console.warn(e)}
   if(handled){if(wakeOn)afterSpeech(()=>runWake());return}
   if(cfg.luciaPro){startAgent(text);return}
@@ -1958,7 +1978,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797612591";
+const APP_VER="1797613043";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
