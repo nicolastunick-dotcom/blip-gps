@@ -327,7 +327,7 @@ function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide"
 function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
 
 // ---------- État ----------
-let pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
+let follow=true,lastFix=0,pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
 
 // ---------- GPS ----------
 function onPos(ll,hd,spd){
@@ -335,7 +335,8 @@ function onPos(ll,hd,spd){
   if(hd!=null&&!isNaN(hd)&&(spd==null||spd>0.8))heading=hd;
   else if(prev&&dist(prev,ll)>3)heading=brg(prev,ll);
   meM.setLngLat(ll).setRotation(heading).addTo(map);
-  if(first){first=false;if(!dest)map.flyTo({center:ll,zoom:15})}
+  if(first){first=false;if(!dest)map.flyTo({center:ll,zoom:16})}
+  else if(!nav&&follow)map.easeTo({center:ll,duration:700});
   $("spd").textContent=(spd!=null&&spd>=0)?Math.round(spd*3.6):"--";
   if(nav){
     map.easeTo({center:ll,bearing:heading,pitch:60,zoom:17,duration:sim?260:900,easing:t=>t,padding:{top:innerHeight*.35,bottom:0,left:0,right:0}});
@@ -344,12 +345,15 @@ function onPos(ll,hd,spd){
 }
 if(navigator.geolocation){
   navigator.geolocation.watchPosition(
-    g=>{if(sim)return;fake=false;onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
-    ()=>{if(!pos)toast("GPS indisponible : touche la carte pour placer ta position")},
+    g=>{if(sim)return;fake=false;lastFix=Date.now();gpsDot();onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
+    e=>{gpsDot();toast(e.code===1?"Localisation refusée : Réglages › Confidentialité › Service de localisation › Sites Safari › Pendant l'utilisation":"GPS sans signal pour l'instant, je réessaie…")},
     {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }else toast("GPS indisponible : touche la carte pour placer ta position");
 
 // ---------- Destination & itinéraire ----------
+map.on("dragstart",e=>{if(e.originalEvent&&!nav){follow=false;gpsDot()}});
+function gpsDot(){const ok=Date.now()-lastFix<15000;const b=$("bMe");b.style.boxShadow=follow&&ok?"inset 0 0 0 2px var(--cy)":"none";b.querySelector("path").setAttribute("fill",ok?"#22f2ff":"none")}
+setInterval(gpsDot,5000);
 map.on("click",e=>{
   if(nav)return;
   const ll=[e.lngLat.lng,e.lngLat.lat];
@@ -685,7 +689,7 @@ $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
 $("bDemo").onclick=()=>{startNav();startSim()};
 $("bClr").onclick=clearDest;
 $("quit").onclick=stopNav;
-$("bMe").onclick=()=>{if(pos)map.flyTo({center:pos,zoom:16,bearing:0,pitch:0});else toast("Position inconnue")};
+$("bMe").onclick=()=>{follow=true;gpsDot();if(pos)map.flyTo({center:pos,zoom:16,bearing:0,pitch:0});else toast(lastFix?"Position perdue, je cherche…":"Pas encore de GPS : autorise la localisation")};
 $("bTheme").onclick=()=>{
   theme={neon:"jour",jour:"sat",sat:"neon"}[theme];
   try{localStorage.setItem("blip-theme",theme)}catch(e){}
