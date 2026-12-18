@@ -298,7 +298,7 @@ const P={
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
 if(!P[theme])theme="neon";
-const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
+const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
 let cfg={...CFG_DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem("blip-cfg")||"{}"))}catch(e){}
 const autoTheme=()=>{const h=new Date().getHours();return h>=7&&h<19?"jour":"neon"};
 theme=cfg.mapStyle==="auto"?autoTheme():(P[cfg.mapStyle]?cfg.mapStyle:"neon");
@@ -527,9 +527,35 @@ const spU=ms=>Math.round(ms*(cfg.units==="mi"?2.237:3.6)),kmhU=k=>cfg.units==="m
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")};
 const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 let tt;function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
-function card(t,s,btns){$("card").classList.remove("hide");$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns)}
+function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns)}
 function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
-function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
+function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur);trafficInfo()}
+// ---------- Trafic en temps réel (TomTom via Supabase, la clé reste sur le serveur) ----------
+const TT="https://afhdqtedjdghizlhsiqi.supabase.co/functions/v1/traffic";
+let ttOk=null,ttInfo=null;
+async function ttPing(){if(ttOk!==null)return ttOk;try{const j=await (await fetch(TT+"?mode=ping")).json();ttOk=!!j.ok}catch(e){ttOk=false}return ttOk}
+async function addTraffic(){
+  try{
+    const has=map.getLayer("tt");
+    if(!cfg.traffic){if(has)map.setLayoutProperty("tt","visibility","none");return}
+    if(has){map.setLayoutProperty("tt","visibility","visible");return}
+    if(!await ttPing()||map.getLayer("tt"))return;
+    map.addSource("tt",{type:"raster",tiles:[TT+"?mode=tile&z={z}&x={x}&y={y}"],tileSize:256,minzoom:6,maxzoom:18});
+    map.addLayer({id:"tt",type:"raster",source:"tt",paint:{"raster-opacity":.85}},map.getLayer("rg")?"rg":map.getLayer("rn")?"rn":undefined);
+  }catch(e){console.warn(e)}
+}
+async function trafficInfo(){
+  ttInfo=null;if(!cfg.traffic||!pos||!dest||!await ttPing())return;
+  const d0=dest;
+  try{
+    const j=await (await fetch(TT+"?mode=route&from="+pos[0].toFixed(5)+","+pos[1].toFixed(5)+"&to="+dest[0].toFixed(5)+","+dest[1].toFixed(5))).json();
+    if(dest!==d0||!j.time)return;ttInfo=j;
+    if(nav)return;
+    const late=j.delay>=60;
+    $("cs").textContent=late?"Bouchons : +"+fmtT(j.delay)+" · avec le trafic, "+fmtT(j.time)+" (arrivée "+hhmm(j.time)+")":"Trafic fluide";
+    $("cs").classList.remove("hide");$("cs").style.color=late?"#ff8a00":"";
+  }catch(e){}
+}
 
 // ---------- État ----------
 let follow=true,lastFix=0,pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
@@ -989,7 +1015,8 @@ const MODE={rapide:"fast",court:"short",reglages:"pref"};
 function optsText(){
   if(!OPTS.length)return R?"Trajet : "+fmtD(R.dist)+", environ "+fmtT(R.dur)+".":"";
   const cur=OPTS.find(o=>o.k===selMode)||OPTS[0];
-  return "Choix possibles : "+OPTS.map(o=>o.lab+" "+fmtD(o.rt.distance)+" en "+fmtT(o.rt.duration)+(o===cur?" (sélectionné)":"")).join(" ; ")+".";
+  const tf=ttInfo?(ttInfo.delay>=60?" Trafic : bouchons, +"+fmtT(ttInfo.delay)+", soit "+fmtT(ttInfo.time)+" avec le trafic sur le trajet principal.":" Trafic fluide."):"";
+  return tf+" Choix possibles : "+OPTS.map(o=>o.lab+" "+fmtD(o.rt.distance)+" en "+fmtT(o.rt.duration)+(o===cur?" (sélectionné)":"")).join(" ; ")+".";
 }
 function tripText(){
   const p=[];
@@ -1319,6 +1346,7 @@ function applyCfg(){
   $("spdu").textContent=spLab().toUpperCase();$("spdb").classList.toggle("hide",!cfg.speedo);
   meEl.innerHTML=(VEH[cfg.vehicle]||VEH.arrow)[1];
   try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}
+  if(!cfg.traffic||ttOk===false)ttOk=null;addTraffic();
   drawMsgMarkersSafe();keepAwake();
   const t=cfg.mapStyle==="auto"?autoTheme():cfg.mapStyle;
   if(t!==theme&&P[t]){theme=t;try{localStorage.setItem("blip-theme",theme)}catch(e){}document.documentElement.style.setProperty("--acc",P[theme].acc);map.setStyle(style(P[theme]),{diff:false})}
@@ -1328,7 +1356,7 @@ function drawMsgMarkersSafe(){try{if(typeof drawMsgMarkers==="function"&&user)dr
 let wlIdle=null;
 async function keepAwake(){try{if(cfg.wake&&!document.hidden){if(!wlIdle||wlIdle.released)wlIdle=await navigator.wakeLock?.request("screen")}else if(wlIdle){await wlIdle.release();wlIdle=null}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
-map.on("style.load",()=>{try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}});
+map.on("style.load",()=>{try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}addTraffic()});
 setInterval(()=>{if(cfg.mapStyle==="auto"&&autoTheme()!==theme)applyCfg()},300000);
 
 const SICON={g:["#22b8ff","⚙"],m:["#2fa84f","▦"],v:["#ff8a00","♪"],n:["#5a6cff","➜"],car:["#1fa7a7","◆"],a:["#ff3fb4","!"],f:["#2fa84f","⛽"],s:["#e5354f","◷"],c:["#a24ee0","☺"],i:["#7d8792","i"]};
@@ -1371,6 +1399,7 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Garder le nord en haut","En navigation, la carte ne tourne pas","northUp"),
     swRow("m","Zoom automatique","Dézoome quand tu roules vite","autoZoom"),
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
+    swRow("m","Trafic en temps réel","Routes colorées : vert fluide, orange ralenti, rouge bouché","traffic"),
     swRow("m","Alertes de mes amis sur la carte","Points police, danger, info","friendPins")));
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
 })}
@@ -1409,7 +1438,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797605604";
+const APP_VER="1797606224";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
