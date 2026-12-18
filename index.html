@@ -894,7 +894,7 @@ async function overpass(q,ms=9000){
   for(const url of OVP){
     try{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
       const r=await fetch(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(t);
-      if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements))return j}catch(e){}
+      if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements)&&!(j.remark&&!j.elements.length))return j}catch(e){}
   }
   throw new Error("overpass indisponible");
 }
@@ -914,7 +914,7 @@ function ttHours(hr){
 }
 async function osmTags(f,ll){
   const n=f.properties.name;if(!n)return undefined;
-  const q='[out:json][timeout:12];nwr(around:60,'+ll[1].toFixed(6)+','+ll[0].toFixed(6)+')["name"="'+n.replace(/["\\]/g,"")+'"];out tags 1;';
+  const q='[out:json][timeout:12];nwr(around:150,'+ll[1].toFixed(6)+','+ll[0].toFixed(6)+')["name"="'+n.replace(/["\\]/g,"")+'"];out tags 1;';
   try{const j=await overpass(q,7000);return j.elements?.[0]?.tags||null}catch(e){return undefined}
 }
 async function poiCard(pt){
@@ -946,10 +946,10 @@ async function poiCard(pt){
   }
   const t=await osmTags(f,ll);
   const gone=t===null||(t&&(t.shop==="vacant"||Object.keys(t).some(k=>/^(disused|abandoned|was|demolished):/.test(k))||/^(closed|off)$/i.test(t.opening_hours||"")));
-  if(gone&&fid!=null&&!tp){
+  if(gone&&fid!=null&&!tp&&ttOk===true){
     oEl.textContent="Fermé définitivement (n'existe plus sur OpenStreetMap)";oEl.className="pp-o cl";
     const ok=el("div","pp-h","Je le retire de ta carte.");hEl.replaceWith(ok);markClosed(fid,name,ll,kind,false);return true}
-  if(gone&&fid!=null&&tp){const w=el("div","pp-h","Plus référencé sur OpenStreetMap : il a peut-être fermé.");w.style.color="#ffb020";box.insertBefore(w,bEl)}
+  if(gone&&fid!=null&&(tp||ttOk!==true)){const w=el("div","pp-h","Plus référencé sur OpenStreetMap : il a peut-être fermé. Touche « Fermé ? » si tu le confirmes.");w.style.color="#ffb020";box.insertBefore(w,bEl)}
   if(!t){oEl.textContent=tp?"Horaires non renseignés":"Horaires non renseignés";oEl.className="pp-o";if(tp)addLinks(tp.phone,tp.url);return true}
   if(t.brand&&t.brand!==name)kEl.textContent=kind+" · "+t.brand;
   if(t.cuisine)kEl.textContent+=" · "+t.cuisine.split(";")[0].replace(/_/g," ");
@@ -2252,6 +2252,8 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
     swRow("m","Trafic en temps réel","Ton trajet devient orange ou rouge là où ça bouchonne","traffic"),
     swRow("m","Alertes de mes amis sur la carte","Points police, danger, info","friendPins")));
+  if(closedMine.size){const rb=el("span","val","Réafficher");B.append(group(sRow("m","Commerces que j'ai masqués",closedMine.size+" retiré"+(closedMine.size>1?"s":"")+" de ta carte comme fermés",rb,()=>{
+    closedMine.clear();try{localStorage.removeItem("blip-closed")}catch(e){}applyClosed();toast("Tous réaffichés");setMap()})))}
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
 })}
 function setVoice(){page("Voix et son",B=>{
@@ -2291,7 +2293,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797616161";
+const APP_VER="1797616222";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
