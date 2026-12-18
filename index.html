@@ -1492,6 +1492,14 @@ async function loadMsgs(){
   msgs=data||[];drawMsgMarkers();badge();
 }
 function badge(){const n=msgs.filter(m=>m.recipient===user?.id&&!m.read_at).length;$("hubBadge").textContent=n;$("hubBadge").classList.toggle("hide",!n)}
+// ---------- Petite fiche avec boutons (remplace confirm, qui ne marche pas toujours en appli) ----------
+function miniPop(ll,title,sub,btns){
+  const box=el("div"),b=el("div","pp-b");box.append(el("div","pp-n",title));if(sub)box.append(el("div","pp-k",sub));
+  btns.forEach(([t,fn,cl])=>{const x=el("button",cl||null,t);x.onclick=()=>{pp.remove();fn()};b.append(x)});box.append(b);
+  poiPop?.remove();const pp=new maplibregl.Popup({className:"poip",offset:18}).setLngLat(ll).setDOMContent(box).addTo(map);poiPop=pp;return pp;
+}
+let hiddenMsgs=new Set();try{hiddenMsgs=new Set(JSON.parse(localStorage.getItem("blip-hidden")||"[]"))}catch(e){}
+function hideMsg(id){hiddenMsgs.add(id);try{localStorage.setItem("blip-hidden",JSON.stringify([...hiddenMsgs].slice(-300)))}catch(e){}drawMsgMarkers()}
 // ---------- Mes signalements (police, danger…) ----------
 let myRep=[];try{myRep=JSON.parse(localStorage.getItem("blip-rep")||"[]")}catch(e){}
 let repMk=[];
@@ -1500,7 +1508,7 @@ function drawRep(){
   repMk.forEach(m=>m.remove());repMk=[];saveRep();
   myRep.forEach(r=>{const e=el("div","mk "+r.k),i=el("i",null,KIC[r.k]),b=el("b",null,(KLAB[r.k]||"Point")+" · moi · "+ago(new Date(r.t).toISOString()));e.append(i,b);
     e.setAttribute("aria-label",(KLAB[r.k]||"Point")+" signalé par moi");
-    e.onclick=ev=>{ev.stopPropagation();if(confirm("Retirer ce signalement ?")){myRep=myRep.filter(x=>x!==r);drawRep()}};
+    e.onclick=ev=>{ev.stopPropagation();miniPop(r.ll,(KLAB[r.k]||"Point")+" · moi","Signalé "+ago(new Date(r.t).toISOString()),[["Retirer",()=>{myRep=myRep.filter(x=>x!==r);drawRep();toast("Signalement retiré")},"go"]])};
     repMk.push(new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat(r.ll).addTo(map))});
 }
 async function report(k,note,to){
@@ -1531,6 +1539,7 @@ const RK={
   vehicule:["Véhicule arrêté","#7f8c9d","M3 12.2 5 7.8A2 2 0 0 1 6.8 6.6h8.6a2 2 0 0 1 1.6.8l3 4h.9a1 1 0 0 1 1 1V16h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2v-2.8a1 1 0 0 1 1-1zm4-.4h4.5V8.4H7.6zm6.2 0h4.6l-2.3-3.4h-2.3z"],
   meteo:["Verglas / météo","#4dabf7","M11 2h2v4.2l3-1.7 1 1.7-3.6 2.1L17 10.4l-1 1.7-3-1.7V14h-2v-3.6l-3 1.7-1-1.7 3.6-2.1L7 6.2l1-1.7 3 1.7zM4 18h16v2H4z"]
 };
+let myPub=new Set();try{myPub=new Set(JSON.parse(localStorage.getItem("blip-mypub")||"[]"))}catch(e){}
 let pubReps=[],pubMk={},repT=0,repChan=null,stillFor=null,voted=new Set(JSON.parse(localStorage.getItem("blip-voted")||"[]"));
 function rkIcon(k,size){const v=RK[k]||RK.danger,i=el("i");i.style.background=v[1];i.style.color=v[1];
   i.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="'+v[2]+'"/></svg>';return i}
@@ -1556,7 +1565,8 @@ function repPopup(r){
   const q=el("div","pp-o","Toujours là ?"),b=el("div","pp-b");
   const y=el("button","go","Oui"),no=el("button",null,"Non");
   y.onclick=()=>{vote(r,true);pp.remove()};no.onclick=()=>{vote(r,false);pp.remove()};
-  if(voted.has(r.id)){q.textContent="Merci, tu as déjà répondu."}else b.append(y,no);
+  if(myPub.has(r.id)){q.textContent="C'est ton signalement.";const del=el("button","go","Retirer");del.onclick=async()=>{pp.remove();const {error}=await sb.rpc("delete_my_report",{rid:r.id});if(error){toast("Impossible de le retirer");return}pubReps=pubReps.filter(x=>x.id!==r.id);drawReps();toast("Signalement retiré pour tout le monde")};b.append(del)}
+  else if(voted.has(r.id)){q.textContent="Merci, tu as déjà répondu."}else{q.textContent="Toujours là ? (« Non » deux fois = retiré pour tout le monde)";b.append(y,no)}
   box.append(n,k,q,b);poiPop?.remove();const pp=new maplibregl.Popup({className:"poip",offset:18}).setLngLat([r.lng,r.lat]).setDOMContent(box).addTo(map);poiPop=pp;
 }
 async function vote(r,up){
@@ -1576,6 +1586,7 @@ async function pubReport(kind,ll){
     if(m){const r=pubReps.find(x=>x.id===m[1]);if(r&&!voted.has(r.id))await vote(r,true);return "C'est déjà signalé, je l'ai confirmé."}
     return "Erreur : "+error.message.replace(/^.*?: /,"");
   }
+  myPub.add(data.id);try{localStorage.setItem("blip-mypub",JSON.stringify([...myPub].slice(-200)))}catch(e){}
   pubReps.push(data);drawReps();return (RK[kind]||RK.danger)[0]+" signalé à tout le monde. Plus 5 points.";
 }
 function openRep(){
@@ -1772,10 +1783,15 @@ function drawMsgMarkers(){
   Object.values(msgMk).forEach(m=>m.remove());msgMk={};
   const lim=Date.now()-3*3600e3;
   if(!cfg.friendPins)return;
-  msgs.filter(m=>m.lng!=null&&new Date(m.created_at)>lim).forEach(m=>{
+  msgs.filter(m=>m.lng!=null&&new Date(m.created_at)>lim&&m.sender!==user?.id&&!hiddenMsgs.has(m.id)).forEach(m=>{
     const e=el("div","mk "+m.kind),i=el("i",null,KIC[m.kind]),b=el("b",null,pseudoOf(m.sender)+" · "+ago(m.created_at));e.append(i,b);
     e.setAttribute("aria-label",(KLAB[m.kind]||"Message")+" de "+pseudoOf(m.sender));
-    e.onclick=ev=>{ev.stopPropagation();toast(pseudoOf(m.sender)+" : "+m.body+" ("+ago(m.created_at)+")");if(pos&&!nav)setDest([m.lng,m.lat],(KLAB[m.kind]||"Message")+" · "+pseudoOf(m.sender))};
+    e.onclick=ev=>{ev.stopPropagation();const who=pseudoOf(m.sender),f=friends.find(x=>x.id===m.sender),ll=[m.lng,m.lat];
+      const acts=[];
+      if(m.kind==="police"||m.kind==="danger")acts.push(["Plus là",()=>{hideMsg(m.id);if(f)sendMsg(f,m.kind==="police"?"Plus de police ici, c'est dégagé.":"Plus de danger ici, c'est dégagé.","info",true).catch(()=>{});toast("Retiré. "+who+" est prévenu(e).")},"go"]);
+      acts.push(["Masquer",()=>{hideMsg(m.id);toast("Alerte masquée")}]);
+      if(pos&&!nav)acts.push(["Y aller",()=>setDest(ll,(KLAB[m.kind]||"Message")+" · "+who)]);
+      miniPop(ll,(KLAB[m.kind]||"Message")+" · "+who,"« "+m.body+" » · "+ago(m.created_at),acts)};
     msgMk[m.id]=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat([m.lng,m.lat]).addTo(map);
   });
 }
@@ -1978,7 +1994,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797613043";
+const APP_VER="1797613128";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
