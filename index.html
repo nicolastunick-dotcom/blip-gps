@@ -345,6 +345,7 @@ b,strong{font-weight:700}
 .maplibregl-popup.poip .maplibregl-popup-content{background:linear-gradient(155deg,rgba(255,255,255,.14),rgba(255,255,255,0) 55%),var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-radius:22px;box-shadow:var(--sh),inset 0 1px 0 var(--hi)}
 .pp-n{font-family:var(--fd);font-weight:700}
 .mk b,.fav b,.tmk b{font-weight:700}
+#side button{flex:none}#side.fit{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}#side.fit::-webkit-scrollbar{display:none}
 #eta{gap:4px;padding:8px}
 #spdb{width:50px;height:50px;border-width:2.5px}#spd{font-size:19px}#spdb small{font-size:8px}
 #lim{width:36px;height:36px;border-width:4px}#lim b{font-size:13px}
@@ -2212,7 +2213,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797615224";
+const APP_VER="1797615349";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
@@ -2229,6 +2230,18 @@ $("bWake").onclick=()=>{ttsUnlock();if(wakeOn)stopWake();else startWake();$("bMe
 let menuT=null;
 function menuOpen(o){$("side").classList.toggle("closed",!o);$("bMenu").setAttribute("aria-expanded",o?"true":"false");clearTimeout(menuT);if(o)menuT=setTimeout(()=>menuOpen(false),8000)}
 $("bMenu").onclick=()=>menuOpen($("side").classList.contains("closed"));
+/* Le menu ne passe jamais sous le micro / la fiche : on limite sa hauteur et il défile */
+function fitSide(){const sd=$("side");let want="";
+  if(!sd.classList.contains("closed")){const r=sd.getBoundingClientRect(),full=sd.scrollHeight+2,vis=e=>e&&!e.classList.contains("hide")&&e.offsetParent!==null;let lim;
+    if(document.body.classList.contains("nav")){const ins=$("instr");lim=r.bottom-(vis(ins)?ins.getBoundingClientRect().bottom:0)-10}
+    else{let top=innerHeight;for(const id of ["bMic","card","eta"]){const e=$(id);if(vis(e)){const b=e.getBoundingClientRect();if(b.left<r.right&&b.right>r.left)top=Math.min(top,b.top)}}lim=top-r.top-10}
+    if(lim<full)want=Math.max(lim,50)+"px"}
+  if(sd.style.maxHeight!==want)sd.style.maxHeight=want;sd.classList.toggle("fit",!!want)}
+{let q=0;const f=()=>{if(!q){q=1;requestAnimationFrame(()=>{q=0;fitSide()})}};
+ const ro=new ResizeObserver(f);["side","bottom","instr"].forEach(i=>ro.observe($(i)));
+ new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:["class"],subtree:true});
+ addEventListener("resize",f);
+ $("side").addEventListener("scroll",()=>{if(!$("side").classList.contains("closed")){clearTimeout(menuT);menuT=setTimeout(()=>menuOpen(false),8000)}},{passive:true})}
 $("side").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="bMenu")setTimeout(()=>menuOpen(false),250)});
 map.on("dragstart",()=>menuOpen(false));
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
