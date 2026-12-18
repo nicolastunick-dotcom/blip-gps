@@ -201,7 +201,7 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
   <button id="bFav" aria-label="Mes lieux">
     <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg>
   </button>
-  <button id="bWake" aria-label="Mains libres : dire Lucia ou Edith">
+  <button id="bWake" aria-label="Mains libres : dire Lucia">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>
   </button>
   <button id="bHub" aria-label="Amis et messages">
@@ -571,8 +571,9 @@ map.on("click",e=>{
   setDest(ll,"");
 });
 
+let wantMode="";
 function setDest(ll,name){
-  follow=false;dest=ll;destName=name;wpM.setLngLat(ll).addTo(map);
+  follow=false;dest=ll;destName=name;selMode=wantMode;wantMode="";wpM.setLngLat(ll).addTo(map);
   $("res").classList.add("hide");$("nb").classList.add("hide");
   return route(true);
 }
@@ -956,10 +957,18 @@ function listen(){
 const AGENT_ID="agent_6501ma4b6af1f7aay2jqqhkgdztg";
 let conv=null;
 const tools={
-  placer_point:async({destination})=>{
-    const r=await command(String(destination||""));
-    return R&&!/^Erreur/.test(r)?r+". Trajet : "+fmtD(R.dist)+", environ "+fmtT(R.dur)+".":r||"Erreur : rien trouvé";
+  placer_point:async({destination,itineraire})=>{
+    wantMode=MODE[itineraire]||"";
+    const r=await command(String(destination||""));wantMode="";
+    return R&&!/^Erreur/.test(r)?r+". "+optsText():r||"Erreur : rien trouvé";
   },
+  choisir_itineraire:async({choix})=>{
+    if(!OPTS.length)return "Erreur : aucun trajet calculé, il faut d'abord une destination";
+    const k=MODE[choix],o=OPTS.find(x=>x.k===k||x.k2===k);
+    if(!o)return "Ce choix n'existe pas pour ce trajet (souvent parce que le plus court est aussi le plus rapide). "+optsText();
+    useOpt(o,!nav);return "Itinéraire choisi : "+o.lab+", "+fmtD(o.rt.distance)+", environ "+fmtT(o.rt.duration)+".";
+  },
+  infos_trajet:async()=>tripText(),
   enregistrer_lieu:async({nom,cible})=>{
     const ll=cible==="position"?pos:(dest||pos);
     if(!ll)return "Erreur : aucune position ni point sur la carte";
@@ -976,6 +985,26 @@ const tools={
     return "Navigation lancée vers "+(destName||"le point")+", "+fmtD(R.dist)+", environ "+fmtT(R.dur);
   }
 };
+const MODE={rapide:"fast",court:"short",reglages:"pref"};
+function optsText(){
+  if(!OPTS.length)return R?"Trajet : "+fmtD(R.dist)+", environ "+fmtT(R.dur)+".":"";
+  const cur=OPTS.find(o=>o.k===selMode)||OPTS[0];
+  return "Choix possibles : "+OPTS.map(o=>o.lab+" "+fmtD(o.rt.distance)+" en "+fmtT(o.rt.duration)+(o===cur?" (sélectionné)":"")).join(" ; ")+".";
+}
+function tripText(){
+  const p=[];
+  if(!pos)p.push("Position inconnue.");
+  if(nav)p.push("Vitesse actuelle : "+spU(curSpeed||0)+" "+spLab()+".");
+  if(curLim&&nav)p.push("Limitation ici : "+kmhU(curLim)+" "+spLab()+".");
+  if(!dest)p.push("Aucune destination en cours.");
+  else{p.push("Destination : "+(destName||"un point sur la carte")+".");
+    if(nav)p.push("Navigation en cours, il reste "+$("etat").textContent+" et "+$("etad").textContent+", arrivée vers "+$("etaa").textContent+".");
+    p.push(optsText());
+    const av=[cfg.avoidToll&&"péages",cfg.avoidMotorway&&"autoroutes",cfg.avoidFerry&&"ferries"].filter(Boolean);
+    p.push(av.length?"Réglages : éviter "+av.join(", ")+".":"Aucun évitement coché dans les réglages.")}
+  p.push("Heure : "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+".");
+  return p.join(" ");
+}
 async function startAgent(first){
   $("bMic").classList.add("on");toast("Connexion au copilote…");
   try{
@@ -998,12 +1027,12 @@ async function startAgent(first){
 }
 async function stopAgent(){try{await conv?.endSession()}catch(e){}conv=null;agentOn=false;$("bMic").classList.remove("on","agent");toast("Copilote coupé")}
 
-// ---------- Mot de réveil : « Lucia » ou « Edith » ----------
-const WAKE=/\b(lucia|lucie|lucya|luzia|loucia|edith|edite|editte|eddith)\b/;
+// ---------- Mot de réveil : « Lucia » ----------
+const WAKE=/\b(lucia|lucie|lucya|luzia|loucia|lussia)\b/;
 let wakeOn=false,wakeRec=null;
 function startWake(){
   if(!SR){toast("Mains libres indisponible sur ce navigateur : ouvre Blip dans Safari");return}
-  wakeOn=true;$("bWake").classList.add("agent");toast("Mains libres : dis « Lucia » ou « Edith »");runWake();
+  wakeOn=true;$("bWake").classList.add("agent");toast("Mains libres : dis « Lucia »");runWake();
 }
 function stopWake(){wakeOn=false;$("bWake").classList.remove("agent");const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}toast("Mains libres coupé")}
 function runWake(){
@@ -1368,7 +1397,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797605042";
+const APP_VER="1797605245";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
