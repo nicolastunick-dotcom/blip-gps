@@ -53,6 +53,14 @@ svg{display:block}
 .rk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 12px Inter,sans-serif}
 .rk i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal}.rk svg{width:24px;height:24px}
 .rs-n{font-size:11px;color:var(--mute);margin:10px 2px 2px}
+#crow2{display:flex;gap:8px;margin-top:8px}#crow2 button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 13px Inter,sans-serif}#crow2 svg{width:17px;height:17px}#crow2 button.on{border-color:var(--cy);color:var(--cy)}
+#bShare{width:50px;height:50px;flex:none;border-radius:50%;background:var(--glass2);border:1px solid var(--line);display:grid;place-items:center;margin-right:6px}#bShare svg{width:22px;height:22px}#bShare.on{background:#1fbf7a;border-color:#1fbf7a}
+#pickSheet,#planSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:22px;padding:14px;z-index:31;max-height:70vh;overflow:auto}
+#pickList label{display:flex;align-items:center;gap:10px;padding:11px 6px;border-bottom:1px solid var(--line);font:600 15px Inter,sans-serif}#pickList input{width:20px;height:20px;accent-color:#ff3fb4}
+.seg{display:flex;background:var(--glass2);border-radius:12px;padding:3px;margin-bottom:10px}.seg button{flex:1;height:36px;border-radius:10px;color:#fff;font:600 14px Inter,sans-serif}.seg button.on{background:var(--acc)}
+.pl-r{display:flex;gap:8px;margin-bottom:10px}.pl-r select,.pl-r input{flex:1;height:44px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 16px Inter,sans-serif;padding:0 10px}
+#planTxt{font:600 15px/1.4 Inter,sans-serif;margin:12px 2px 4px}
+.tmk{display:flex;flex-direction:column;align-items:center}.tmk i{width:30px;height:30px;border-radius:50%;background:#1fbf7a;border:3px solid #fff;display:grid;place-items:center;font:800 12px Inter,sans-serif;font-style:normal;color:#fff;box-shadow:0 0 0 2px #0008,0 0 14px #1fbf7a}.tmk b{margin-top:2px;font:600 11px Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
 #stillQ{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:999px;z-index:25;font:600 14px Inter,sans-serif;white-space:nowrap}
 #stillQ button{padding:8px 14px;border-radius:999px;background:var(--glass2);border:1px solid var(--line);color:#fff;font-weight:700}#stillY{background:#1fbf7a!important}
 .rmk{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;box-shadow:0 0 0 2px #0008,0 0 14px currentColor;cursor:pointer}.rmk svg{width:18px;height:18px}
@@ -246,6 +254,18 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
   <div id="repGrid"></div>
   <p class="rs-n">Visible par tous les utilisateurs de Blip pendant un moment. La police, elle, ne va qu'à tes amis.</p>
 </div>
+<div id="pickSheet" class="ui glass hide">
+  <div class="rs-h"><b class="h" id="pickT">Partager mon trajet</b><button id="pickX" aria-label="Fermer">✕</button></div>
+  <div id="pickList"></div>
+  <button class="go h" id="pickGo" style="width:100%;margin-top:10px;height:48px;font-size:18px">Partager</button>
+</div>
+<div id="planSheet" class="ui glass hide">
+  <div class="rs-h"><b class="h">Planifier</b><button id="planX" aria-label="Fermer">✕</button></div>
+  <div class="seg" id="planMode"><button data-m="depart" class="on">Partir à</button><button data-m="arrive">Arriver à</button></div>
+  <div class="pl-r"><select id="planDay"><option value="0">Aujourd'hui</option><option value="1">Demain</option><option value="2">Après-demain</option></select><input id="planTime" type="time" value="08:00"></div>
+  <button class="go h" id="planGo" style="width:100%;height:48px;font-size:18px">Calculer avec le trafic prévu</button>
+  <div id="planRes" class="hide"><p id="planTxt"></p><div class="pp-b"><button id="planCal">Ajouter au calendrier</button><button id="planRem">Me le rappeler</button></div></div>
+</div>
 <div id="stillQ" class="ui glass hide"><span id="stillT">Toujours là ?</span><button id="stillY">Oui</button><button id="stillN">Non</button></div>
 <form id="auth" class="ui glass hide" autocomplete="on">
   <h3 id="atitle">Mon compte</h3>
@@ -300,6 +320,7 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
       <button class="ib" id="bName" aria-label="Enregistrer ce lieu"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg></button>
       <button class="ib" id="bClr" aria-label="Effacer le point"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
+    <div id="crow2" class="hide"><button id="bPlan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planifier</button><button id="bShareR"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg><span id="shareLab">Partager</span></button></div>
     <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h">OK</button></form>
   </div>
   <div id="eta" class="glass hide">
@@ -307,6 +328,7 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
     <div class="st"><b id="etat">--</b><span>restant</span></div>
     <div class="st"><b id="etad">--</b><span>distance</span></div>
     <div class="st"><b id="etaa">--</b><span>arrivée</span></div>
+    <button id="bShare" aria-label="Partager mon trajet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg></button>
     <button id="quit" aria-label="Quitter la navigation"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </div>
@@ -558,7 +580,7 @@ const spU=ms=>Math.round(ms*(cfg.units==="mi"?2.237:3.6)),kmhU=k=>cfg.units==="m
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")};
 const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 let tt;function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
-function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns)}
+function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns);$("crow2").classList.toggle("hide",!btns||!dest)}
 function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
 function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
 // ---------- Trafic en temps réel (TomTom via Supabase, la clé reste sur le serveur) ----------
@@ -790,7 +812,7 @@ function renderOpts(sel){
     b.append(l,t,d);b.onclick=()=>useOpt(o,false);box.append(b)});
 }
 
-function clearDest(){
+function clearDest(){shareWith=[];if(typeof shareUI==="function")shareUI();
   dest=null;R=null;OPTS=[];selMode="";routeGeo=EMPTY;map.getSource("r")?.setData(EMPTY);map.getSource("ra")?.setData(EMPTY);wpM.remove();addTraffic();
   hideCard();
 }
@@ -942,9 +964,10 @@ async function startNav(){
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
   if(pos)onPos(pos,null,null);
+  if(shareWith.length)startTrip(shareWith).then(toast);
 }
 function stopNav(){
-  nav=false;stopSim();document.body.classList.remove("nav");
+  nav=false;stopSim();stopTrip();document.body.classList.remove("nav");
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
   $("top").classList.remove("hide");
   try{wl?.release();wl=null}catch(e){}
@@ -1159,6 +1182,17 @@ async function luciaLocal(raw){
     if(!ttInfo){luciaSay("Je n'ai pas encore les infos trafic pour ce trajet.");return true}
     const sh=(R.jams||[]).some(x=>x.lvl===4);
     luciaSay(sh?"Attention, il y a une route fermée sur le trajet.":ttInfo.delay>=60?"Oui, ça bouchonne : environ "+Math.round(ttInfo.delay/60)+" minutes de perdues.":"Non, ça roule bien.");return true}
+  // partage du trajet
+  const sh=s.match(/\b(?:partage|envoie|montre)\s+(?:mon trajet|ma position|mon itineraire|ma route|mon eta)\s+(?:avec|a)\s+(.+)$/);
+  if(sh){
+    if(!sb||!user){luciaSay("Il faut être connecté pour partager ton trajet.");return true}
+    const all=/^(tous|tout le monde|mes amis|les potes|tous mes amis)$/.test(sh[1]);
+    const fs=all?friends.filter(f=>f.status==="accepted"):sh[1].split(/\s*(?:,|\bet\b)\s*/).map(n=>findFriend(n)).filter(Boolean);
+    if(!fs.length){luciaSay("Je ne trouve pas cet ami.");return true}
+    if(!dest||!R){luciaSay("Mets d'abord une destination.");return true}
+    if(nav)luciaSay(String(await startTrip(fs.map(f=>f.id))).replace(/^Erreur ?: ?/,""));
+    else{shareWith=fs.map(f=>f.id);shareUI();luciaSay("OK, je partagerai ton trajet avec "+fs.map(nameOf).join(", ")+" quand tu lanceras le GPS.")}
+    return true}
   // messages
   if(/\b(lis|lire|j ai des|nouveaux?|des) (mes )?messages?\b/.test(s)){luciaSay(String(await readMsgsForAgent()).replace(/[«»]/g,""));return true}
   const msg=s.match(/\b(?:previens|dis a|envoie (?:un message )?a|ecris a)\s+(.+?)\s+(?:que|qu)\s+(.+)$/);
@@ -1403,7 +1437,7 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 async function hubStart(){
   const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;authView();
   await loadFriends();await loadMsgs();
-  hubStop();repStart();
+  hubStop();repStart();tripsStart();
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -1525,6 +1559,110 @@ function repStart(){
   if(repChan)sb.removeChannel(repChan);
   repChan=sb.channel("reports").on("postgres_changes",{event:"INSERT",schema:"public",table:"reports"},p=>{const r=p.new;if(!pubReps.find(x=>x.id===r.id)){pubReps.push(r);drawReps()}}).subscribe();
 }
+// ---------- Partage du trajet en direct (amis) ----------
+let myTrip=null,shareWith=[],tripTick=0,seenTrips={},tripMk={},tripChan=null;
+function openPick(){
+  if(!sb||!user){toast("Connecte-toi pour partager ton trajet");return}
+  const acc=friends.filter(f=>f.status==="accepted");
+  if(!acc.length){toast("Ajoute d'abord des amis (bulle de messages)");return}
+  const L=$("pickList");L.innerHTML="";
+  acc.forEach(f=>{const lb=el("label"),cb=el("input");cb.type="checkbox";cb.value=f.id;cb.checked=shareWith.includes(f.id)||!!myTrip?.viewers?.includes(f.id);lb.append(cb,el("span",null,nameOf(f)));L.append(lb)});
+  $("pickGo").textContent=myTrip?"Mettre à jour":"Partager";$("pickSheet").classList.remove("hide");
+}
+$("pickX").onclick=()=>$("pickSheet").classList.add("hide");
+$("pickGo").onclick=async()=>{
+  const ids=[...$("pickList").querySelectorAll("input:checked")].map(x=>x.value);$("pickSheet").classList.add("hide");
+  if(!ids.length){shareWith=[];if(myTrip)await stopTrip();shareUI();return}
+  if(!nav){shareWith=ids;shareUI();toast("Ton trajet sera partagé au départ (GO)");return}
+  toast(await startTrip(ids));
+};
+function shareUI(){const on=!!myTrip||shareWith.length>0;$("bShare").classList.toggle("on",!!myTrip);$("bShareR").classList.toggle("on",on);$("shareLab").textContent=on?"Partagé ("+(myTrip?.viewers?.length||shareWith.length)+")":"Partager"}
+async function startTrip(ids){
+  if(!sb||!user||!dest||!R)return "Erreur : pas de trajet à partager";
+  const eta=new Date(Date.now()+(ttInfo?.time||R.dur)*1000).toISOString();
+  if(myTrip){await sb.from("trip_viewers").delete().eq("trip_id",myTrip.id);}
+  else{
+    const {data,error}=await sb.from("trips").insert({dest_name:(destName||"un point").slice(0,80),dest_lng:dest[0],dest_lat:dest[1],lng:pos?.[0],lat:pos?.[1],eta,remaining_m:Math.round(R.dist)}).select("id").single();
+    if(error)return "Erreur : "+error.message;myTrip={id:data.id,viewers:[]};
+  }
+  const ok=[];for(const id of ids){const {error}=await sb.from("trip_viewers").insert({trip_id:myTrip.id,viewer:id});if(!error)ok.push(id)}
+  myTrip.viewers=ok;shareWith=[];shareUI();
+  const hh=new Date(eta).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  for(const id of ok){const f=friends.find(x=>x.id===id);if(f)sendMsg(f,"Je partage mon trajet vers "+(destName||"un point")+", arrivée prévue vers "+hh+". Suis-moi sur la carte.","info",false)}
+  return ok.length?"Trajet partagé avec "+ok.map(id=>nameOf(friends.find(x=>x.id===id))).join(", "):"Erreur : partage refusé";
+}
+async function stopTrip(){if(!myTrip)return;const id=myTrip.id;myTrip=null;shareUI();try{await sb.from("trips").update({active:false}).eq("id",id)}catch(e){}}
+async function tickTrip(){
+  if(!myTrip||!nav||!pos||Date.now()-tripTick<20000)return;tripTick=Date.now();
+  const left=R?Math.max(0,R.len-curPos(R).d):null,sec=R?(left/Math.max(1,R.len))*(ttInfo?.time||R.dur):0;
+  await sb.from("trips").update({lng:+pos[0].toFixed(5),lat:+pos[1].toFixed(5),eta:new Date(Date.now()+sec*1000).toISOString(),remaining_m:left==null?null:Math.round(left)}).eq("id",myTrip.id);
+}
+$("bShare").onclick=openPick;$("bShareR").onclick=openPick;
+async function loadTrips(){
+  if(!sb||!user)return;
+  const {data}=await sb.from("trips").select("id,owner,dest_name,lng,lat,eta,remaining_m,active,updated_at").neq("owner",user.id).eq("active",true);
+  seenTrips={};(data||[]).forEach(t=>seenTrips[t.id]=t);drawTrips();
+}
+function drawTrips(){
+  const keep=new Set();
+  for(const t of Object.values(seenTrips)){
+    if(!t.active||t.lng==null||Date.now()-new Date(t.updated_at)>6*3600e3)continue;keep.add(t.id);
+    const who=pseudoOf(t.owner),hh=t.eta?new Date(t.eta).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"?";
+    let m=tripMk[t.id];
+    if(!m){const e=el("div","tmk"),i=el("i",null,(who||"?").slice(0,1).toUpperCase()),b=el("b");e.append(i,b);
+      e.onclick=ev=>{ev.stopPropagation();const tt=seenTrips[t.id];toast(pseudoOf(tt.owner)+" va à "+tt.dest_name+(tt.eta?", arrivée vers "+new Date(tt.eta).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"")+(tt.remaining_m!=null?" ("+fmtD(tt.remaining_m)+" restants)":""))};
+      m=tripMk[t.id]=new maplibregl.Marker({element:e,anchor:"bottom"}).addTo(map)}
+    m.setLngLat([t.lng,t.lat]);m.getElement().querySelector("b").textContent=who+" → "+hh;
+  }
+  for(const id in tripMk)if(!keep.has(id)){tripMk[id].remove();delete tripMk[id]}
+}
+function tripsStart(){
+  loadTrips();if(tripChan)sb.removeChannel(tripChan);
+  tripChan=sb.channel("trips-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"trips"},p=>{const t=p.new;if(!t||t.owner===user.id)return;
+    const was=seenTrips[t.id];seenTrips[t.id]={...was,...t};
+    if(!was&&t.active)toast(pseudoOf(t.owner)+" partage son trajet vers "+t.dest_name);
+    if(was&&was.active&&!t.active)toast(pseudoOf(t.owner)+" est arrivé(e) ou a arrêté le partage");
+    drawTrips()}).subscribe();
+}
+setInterval(()=>{tickTrip();if(Object.keys(seenTrips).length)drawTrips()},5000);
+// ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
+let planMode="depart",planRes=null;
+$("planMode").querySelectorAll("button").forEach(b=>b.onclick=()=>{planMode=b.dataset.m;$("planMode").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));$("planRes").classList.add("hide")});
+$("bPlan").onclick=()=>{if(!dest||!pos){toast("Mets d'abord une destination");return}const d=new Date(Date.now()+3600e3);$("planTime").value=String(d.getHours()).padStart(2,"0")+":00";$("planRes").classList.add("hide");$("planSheet").classList.remove("hide")};
+$("planX").onclick=()=>$("planSheet").classList.add("hide");
+function planDate(){const [h,m]=$("planTime").value.split(":").map(Number),d=new Date();d.setDate(d.getDate()+ +$("planDay").value);d.setHours(h||0,m||0,0,0);return d}
+async function planTrip(mode,when){
+  if(!await ttPing())return {error:"Le trafic prévu n'est pas disponible"};
+  if(when<Date.now()-60000)return {error:"Cette heure est déjà passée"};
+  try{const j=await (await fetch(TT+"?mode=plan&from="+pos[0].toFixed(5)+","+pos[1].toFixed(5)+"&to="+dest[0].toFixed(5)+","+dest[1].toFixed(5)+"&"+mode+"="+encodeURIComponent(when.toISOString()))).json();
+    if(!j.depart)return {error:"Calcul impossible"};return j}catch(e){return {error:"Calcul impossible"}}
+}
+const hhmm2=d=>new Date(d).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+function planText(j){return planMode==="depart"?"En partant à "+hhmm2(j.depart)+", tu arrives vers "+hhmm2(j.arrive)+" ("+fmtT(j.time)+(j.delay>=60?", dont "+fmtT(j.delay)+" de bouchons prévus":"")+").":"Pour arriver à "+hhmm2(j.arrive)+", pars vers "+hhmm2(j.depart)+" ("+fmtT(j.time)+(j.delay>=60?", dont "+fmtT(j.delay)+" de bouchons prévus":"")+")."}
+$("planGo").onclick=async()=>{
+  $("planGo").textContent="Calcul…";const j=await planTrip(planMode,planDate());$("planGo").textContent="Calculer avec le trafic prévu";
+  if(j.error){toast(j.error);return}
+  planRes={...j,name:destName||"ta destination",ll:dest.slice()};$("planTxt").textContent=planText(j);$("planRes").classList.remove("hide");
+};
+$("planCal").onclick=()=>{
+  if(!planRes)return;const f=d=>new Date(d).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const esc=t=>String(t).replace(/[\\;,]/g,m=>"\\"+m).replace(/\n/g," ");
+  const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Blip//FR","BEGIN:VEVENT","UID:"+Date.now()+"@blip","DTSTAMP:"+f(Date.now()),"DTSTART:"+f(planRes.depart),"DTEND:"+f(planRes.arrive),
+    "SUMMARY:"+esc("Départ vers "+planRes.name),"DESCRIPTION:"+esc(planText(planRes)+" Ouvre Blip pour lancer le GPS."),"GEO:"+planRes.ll[1].toFixed(5)+";"+planRes.ll[0].toFixed(5),
+    "BEGIN:VALARM","TRIGGER:-PT10M","ACTION:DISPLAY","DESCRIPTION:"+esc("Départ dans 10 min vers "+planRes.name),"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n");
+  const a=el("a");a.href="data:text/calendar;charset=utf-8,"+encodeURIComponent(ics);a.download="depart-blip.ics";document.body.append(a);a.click();a.remove();
+};
+$("planRem").onclick=()=>{
+  if(!planRes)return;const at=new Date(planRes.depart).getTime()-10*60000;
+  const list=JSON.parse(localStorage.getItem("blip-rem")||"[]").filter(r=>r.at>Date.now());list.push({at,name:planRes.name,ll:planRes.ll,dep:planRes.depart});
+  localStorage.setItem("blip-rem",JSON.stringify(list));$("planSheet").classList.add("hide");
+  toast("Rappel à "+hhmm2(at)+" si Blip est ouvert. Pour être sûr, ajoute-le aussi au calendrier.");
+};
+setInterval(()=>{let list=[];try{list=JSON.parse(localStorage.getItem("blip-rem")||"[]")}catch(e){}
+  const due=list.filter(r=>r.at<=Date.now()&&r.at>Date.now()-15*60000);if(!due.length)return;
+  localStorage.setItem("blip-rem",JSON.stringify(list.filter(r=>r.at>Date.now())));
+  const r=due[0],t="Il est bientôt l'heure de partir vers "+r.name+", départ conseillé à "+hhmm2(r.dep)+".";toast(t);sayQ(t);
+  if(!nav&&pos&&!dest)setDest(r.ll,r.name)},30000);
 // alertes à l'approche + « toujours là ? » après le passage
 function repAhead(cd){
   if(!R||!pubReps.length)return;
@@ -1753,7 +1891,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797612324";
+const APP_VER="1797612492";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
