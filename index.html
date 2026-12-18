@@ -502,6 +502,9 @@ function addRoute(){
   const lay={"line-cap":"round","line-join":"round"};
   if(!map.getLayer("rg"))map.addLayer({id:"rg",type:"line",source:"r",layout:lay,paint:{"line-color":p.route,"line-width":W(8,36),"line-blur":6,"line-opacity":.55}},"rn");
   if(!map.getLayer("rc"))map.addLayer({id:"rc",type:"line",source:"r",layout:lay,paint:{"line-color":p.route,"line-width":W(3,14)}},"rn");
+  // bouchons sur MON trajet seulement : la ligne change de couleur sur les tronçons concernés
+  if(!map.getSource("jam"))map.addSource("jam",{type:"geojson",data:jamGeo});
+  if(!map.getLayer("jamc"))map.addLayer({id:"jamc",type:"line",source:"jam",layout:lay,paint:{"line-color":["match",["get","lvl"],1,"#ffb020",2,"#ff7a00",3,"#ff2d2d",4,"#9b0f2a","#ff7a00"],"line-width":W(3.6,15)}},"rn");
 }
 map.on("style.load",()=>{addIcons();addRoute();drawRep()});
 
@@ -529,34 +532,31 @@ const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).p
 let tt;function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
 function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns)}
 function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
-function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur);trafficInfo()}
+function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
 // ---------- Trafic en temps réel (TomTom via Supabase, la clé reste sur le serveur) ----------
 const TT="https://afhdqtedjdghizlhsiqi.supabase.co/functions/v1/traffic";
 let ttOk=null,ttInfo=null;
-async function ttPing(){if(ttOk!==null)return ttOk;try{const j=await (await fetch(TT+"?mode=ping")).json();ttOk=!!j.ok}catch(e){ttOk=false}return ttOk}
-async function addTraffic(){
-  try{
-    const has=map.getLayer("tt");
-    // le trafic ne s'affiche que quand un itinéraire est posé
-    if(!cfg.traffic||!dest){if(has)map.setLayoutProperty("tt","visibility","none");return}
-    if(has){map.setLayoutProperty("tt","visibility","visible");return}
-    if(!await ttPing()||map.getLayer("tt"))return;
-    map.addSource("tt",{type:"raster",tiles:[TT+"?mode=tile&z={z}&x={x}&y={y}"],tileSize:256,minzoom:6,maxzoom:18});
-    map.addLayer({id:"tt",type:"raster",source:"tt",paint:{"raster-opacity":.85}},map.getLayer("rg")?"rg":map.getLayer("rn")?"rn":undefined);
-  }catch(e){console.warn(e)}
-}
+let ttP=null;function ttPing(){if(ttOk!==null)return Promise.resolve(ttOk);return ttP||(ttP=fetch(TT+"?mode=ping").then(r=>r.json()).then(j=>ttOk=!!j.ok).catch(()=>ttOk=false).finally(()=>ttP=null))}
+let jamGeo={type:"FeatureCollection",features:[]},jamT=0;
+function addTraffic(){if(!dest||!cfg.traffic){jamGeo={type:"FeatureCollection",features:[]};ttInfo=null;map.getSource("jam")?.setData(jamGeo)}}
 async function trafficInfo(){
-  ttInfo=null;if(!cfg.traffic||!pos||!dest||!await ttPing())return;
-  const d0=dest;
+  if(!cfg.traffic||!pos||!dest||!R||!await ttPing())return addTraffic();
+  const d0=dest,R0=R,c=R.coords,step=Math.max(1,Math.ceil(c.length/150)),pts=[];
+  for(let i=0;i<c.length;i+=step)pts.push([+c[i][0].toFixed(5),+c[i][1].toFixed(5)]);
+  const L=c[c.length-1];if(pts[pts.length-1][0]!==+L[0].toFixed(5)||pts[pts.length-1][1]!==+L[1].toFixed(5))pts.push([+L[0].toFixed(5),+L[1].toFixed(5)]);
   try{
-    const j=await (await fetch(TT+"?mode=route&from="+pos[0].toFixed(5)+","+pos[1].toFixed(5)+"&to="+dest[0].toFixed(5)+","+dest[1].toFixed(5))).json();
-    if(dest!==d0||!j.time)return;ttInfo=j;
+    jamT=Date.now();
+    const j=await (await fetch(TT+"?mode=jams",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pts})})).json();
+    if(dest!==d0||R!==R0||!j.time)return;ttInfo=j;
+    jamGeo={type:"FeatureCollection",features:(j.jams||[]).map(x=>({type:"Feature",properties:{lvl:x.lvl},geometry:{type:"LineString",coordinates:x.coords}}))};
+    map.getSource("jam")?.setData(jamGeo);
     if(nav)return;
-    const late=j.delay>=60;
-    $("cs").textContent=late?"Bouchons : +"+fmtT(j.delay)+" · avec le trafic, "+fmtT(j.time)+" (arrivée "+hhmm(j.time)+")":"Trafic fluide";
-    $("cs").classList.remove("hide");$("cs").style.color=late?"#ff8a00":"";
+    const late=j.delay>=60,shut=(j.jams||[]).some(x=>x.lvl===4);
+    $("cs").textContent=shut?"Route fermée sur le trajet":late?"Bouchons : +"+fmtT(j.delay)+" · avec le trafic, "+fmtT(j.time)+" (arrivée "+hhmm(j.time)+")":"Trafic fluide";
+    $("cs").classList.remove("hide");$("cs").style.color=shut||late?"#ff8a00":"";
   }catch(e){}
 }
+
 
 // ---------- État ----------
 let follow=true,lastFix=0,pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
@@ -636,7 +636,7 @@ function useOpt(o,fit){
   const r=o.rt;selMode=o.k;
   R={coords:r.geometry.coordinates,steps:r.legs[0].steps,dist:r.distance,dur:r.duration};stepI=1;prep(R);
   routeGeo={type:"Feature",properties:{},geometry:r.geometry};
-  map.getSource("r")?.setData(routeGeo);addTraffic();
+  map.getSource("r")?.setData(routeGeo);jamGeo={type:"FeatureCollection",features:[]};ttInfo=null;map.getSource("jam")?.setData(jamGeo);addTraffic();trafficInfo();
   map.getSource("ra")?.setData({type:"FeatureCollection",features:nav?[]:OPTS.filter(x=>x!==o).map(x=>({type:"Feature",properties:{},geometry:x.rt.geometry}))});
   if(!nav){
     routeCard();renderOpts(o);
@@ -1232,7 +1232,7 @@ async function report(k,note,to){
   }
   return out;
 }
-setInterval(()=>{if(myRep.length)drawRep()},60000);
+setInterval(()=>{if(myRep.length)drawRep();if(nav&&R&&Date.now()-jamT>180000)trafficInfo()},60000);
 function drawMsgMarkers(){
   Object.values(msgMk).forEach(m=>m.remove());msgMk={};
   const lim=Date.now()-3*3600e3;
@@ -1400,7 +1400,7 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Garder le nord en haut","En navigation, la carte ne tourne pas","northUp"),
     swRow("m","Zoom automatique","Dézoome quand tu roules vite","autoZoom"),
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
-    swRow("m","Trafic en temps réel","Pendant un itinéraire : vert fluide, orange ralenti, rouge bouché","traffic"),
+    swRow("m","Trafic en temps réel","Ton trajet devient orange ou rouge là où ça bouchonne","traffic"),
     swRow("m","Alertes de mes amis sur la carte","Points police, danger, info","friendPins")));
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
 })}
@@ -1439,7 +1439,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797610630";
+const APP_VER="1797610728";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
