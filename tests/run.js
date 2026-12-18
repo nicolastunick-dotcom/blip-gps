@@ -207,6 +207,28 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Lien d'invitation, déjà connecté : rien sans confirmation", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: true, user: "u1" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openHub(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Piège");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor();
+    const code = (await txt(A, "#hub .cvcode")).trim();
+    const B = await open(ctx, { sb: true, user: "u2", query: "?convoi=" + code });
+    await B.waitForTimeout(2000);
+    check(await B.locator("#joinSh").isVisible(), "pas de demande de confirmation");
+    let m = await B.evaluate(() => JSON.parse(localStorage.getItem("fakedb")).convoy_members || []);
+    check(!m.some((x) => x.user_id === "u2"), "rejoint le convoi sans avoir accepté");
+    await B.click("#joinGo");
+    await B.waitForTimeout(2000);
+    m = await B.evaluate(() => JSON.parse(localStorage.getItem("fakedb")).convoy_members || []);
+    check(m.some((x) => x.user_id === "u2"), "n'a pas rejoint après avoir accepté");
+    check(!B.errors.length, "erreurs : " + B.errors.join(" ; "));
+    await ctx.close();
+  });
+
   await test("Première ouverture : accueil une seule fois", async () => {
     const ctx = await newCtx(); const p = await open(ctx, { firstRun: true });
     await p.locator("#onb").waitFor({ state: "visible", timeout: 4000 });

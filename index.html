@@ -625,6 +625,7 @@ body.sim #simTag{display:flex}
 .seg button{height:40px}.seg{padding:2px}
 #quit,#bShare{width:48px;height:48px}
 #res{background:rgba(23,17,42,.97);backdrop-filter:none;-webkit-backdrop-filter:none}
+#joinSh.cf #joinPseudo,#joinSh.cf #joinAcc{display:none}#joinSh.cf #joinGo{flex:1;height:48px}
 </style>
 </head>
 <body>
@@ -723,9 +724,9 @@ body.sim #simTag{display:flex}
   <p class="fine">Version de test : dis-nous ce qui cloche !</p>
 </div></div>
 <div id="joinSh" class="hide"><div class="glass">
-  <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p>Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte.</p>
+  <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p id="joinTxt">Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte, et elles te verront aussi.</p>
   <div class="cvcode" id="joinCode">------</div>
-  <form class="hin" id="joinForm"><input id="joinPseudo" placeholder="Ton pseudo (ex : max02)" maxlength="20" autocomplete="nickname"><button class="hbtn p" type="submit">Rejoindre</button></form>
+  <form class="hin" id="joinForm"><input id="joinPseudo" placeholder="Ton pseudo (ex : max02)" maxlength="20" autocomplete="nickname"><button class="hbtn p" id="joinGo" type="submit">Rejoindre</button></form>
   <div class="lnks"><button class="lnk" id="joinAcc" type="button">J'ai déjà un compte</button><button class="lnk" id="joinNo" type="button">Pas maintenant</button></div>
 </div></div>
 <div id="pay" class="hide"><div class="glass" style="position:relative">
@@ -1069,7 +1070,8 @@ const fmtD=d=>{if(cfg.units==="mi"){const mi=d/1609.34;return mi<0.1?Math.max(10
 const spU=ms=>Math.round(ms*(cfg.units==="mi"?2.237:3.6)),kmhU=k=>cfg.units==="mi"?Math.round(k/1.609/5)*5:k,spLab=()=>cfg.units==="mi"?"mph":"km/h";
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")};
 const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-let tt;function toast(t){const e=$("toast");e.textContent=t;const L=$("srLive");L.textContent="";requestAnimationFrame(()=>L.textContent=t);e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
+function frErr(e,fb){console.warn(e);return e&&e.code==="P0001"&&e.message?e.message:(fb||"Ça n'a pas marché, réessaie dans un instant")}
+let tt;function toast(t){t=String(t).replace(/^Erreur ?: ?/,"");t=t.charAt(0).toUpperCase()+t.slice(1);const e=$("toast");e.textContent=t;const L=$("srLive");L.textContent="";requestAnimationFrame(()=>L.textContent=t);e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
 function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns);$("crow2").classList.toggle("hide",!btns||!dest)}
 function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
 function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
@@ -1780,7 +1782,7 @@ async function command(raw){
     if(cat&&(near||q.split(" ").length<=3)){
       card("Recherche…",cat.n+" la plus proche",false);
       try{const b=await nearest(cat);
-        if(!b){card("Rien trouvé","Aucun(e) "+cat.n+" dans un rayon de 50 km.",false);say("Erreur : aucun(e) "+cat.n+" trouvé(e) dans un rayon de 50 km");return last}
+        if(!b){card("Rien trouvé","Rien pour « "+cat.n+" » dans un rayon de 50 km.",false);say("Erreur : je n'ai rien trouvé pour "+cat.n+" à moins de 50 kilomètres");return last}
         done=await setDest(b.ll,b.name);say("Point placé : "+b.name+", à "+fmtD(b.d).replace(",",".").replace("km","kilomètres").replace(" m"," mètres"));
       }catch(e){card("Recherche impossible","Le service des lieux ne répond pas, réessaie.",false);say("Erreur : le service des lieux ne répond pas");return last}
     }else{
@@ -1788,7 +1790,7 @@ async function command(raw){
       try{
         const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
         const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
-        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : « "+q+" » introuvable, il faut peut-être préciser la ville");return last}
+        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : je ne trouve pas « "+q+" ». Précise peut-être la ville");return last}
         const nm=j[0].name||String(j[0].display_name).split(", ")[0];
         done=await setDest([+j[0].lon,+j[0].lat],nm);say("Point placé : "+nm);
       }catch(e){toast("Recherche indisponible");say("Erreur : recherche indisponible");return last}
@@ -1930,7 +1932,7 @@ async function lucia(text){
 }
 
 // ---------- Copilote vocal ElevenLabs ----------
-const AGENT_ID="agent_6501ma4b6af1f7aay2jqqhkgdztg";
+// L'agent Lucia ne démarre qu'avec un jeton signé par la fonction lucia-token (Premium vérifié côté serveur).
 let conv=null;
 const tools={
   placer_point:async({destination,itineraire})=>{
@@ -1990,11 +1992,12 @@ async function startAgent(first){
   try{
     const tk=sb?await luciaToken():null;
     if(g!==agentGen)return;
+    if(!tk){agentGen++;$("bMic").classList.remove("on");toast("Lucia premium n'est pas disponible pour l'instant : je reste en commandes vocales");if(first&&first.length>2)command(first);return}
     if(tk==="premium"){agentGen++;$("bMic").classList.remove("on");openPay("Lucia, la copilote IA, est réservée au Premium. Les commandes vocales simples restent gratuites.");if(first&&first.length>2)command(first);return}
     const {Conversation}=await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm");
     if(g!==agentGen)return;
     const c=await Conversation.startSession({
-      ...(tk?{conversationToken:tk}:{agentId:AGENT_ID}),connectionType:"webrtc",
+      conversationToken:tk,connectionType:"webrtc",
       dynamicVariables:{amis:user?(friends.filter(f=>f.status==="accepted").map(f=>aliases[f.id]?aliases[f.id]+" (pseudo "+f.pseudo+")":f.pseudo).join(", ")||"Aucun ami pour l'instant"):"Pas connecté : les messages ne marchent pas",lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
       clientTools:tools,
       onConnect:()=>{if(g!==agentGen)return;agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");if(!(first&&first.length>2)){beep();toast("Lucia t'écoute")}},
@@ -2069,7 +2072,7 @@ async function setUser(u){
 }
 async function syncFavs(){
   const {data,error}=await sb.from("places").select("id,name,lng,lat").order("created_at");
-  if(error){toast("Synchro impossible : "+error.message);return}
+  if(error){console.warn(error);toast("Synchro impossible pour l'instant, tes lieux restent sur ce téléphone");return}
   const remote=data.map(r=>({id:r.id,name:r.name,ll:[r.lng,r.lat]}));
   const missing=favs.filter(f=>!remote.some(r=>norm(r.name)===norm(f.name)));
   for(const f of missing){
@@ -2084,7 +2087,7 @@ async function cloudSave(f){
   const row={name:f.name,lng:f.ll[0],lat:f.ll[1],updated_at:new Date().toISOString()};
   const q=f.id?sb.from("places").update(row).eq("id",f.id).select("id").single():sb.from("places").insert(row).select("id").single();
   const {data,error}=await q;
-  if(error){toast("Pas sauvegardé en ligne : "+error.message);return}
+  if(error){console.warn(error);toast("Pas sauvegardé en ligne pour l'instant, le lieu reste sur ce téléphone");return}
   f.id=data.id;saveFavs();
 }
 async function cloudDel(f){if(sb&&user&&f?.id){const {error}=await sb.from("places").delete().eq("id",f.id);if(error)toast("Suppression en ligne impossible")}}
@@ -2115,7 +2118,7 @@ $("aSign").onclick=async()=>{
 };
 $("aDel").onclick=async()=>{
   if(!user||!confirm("Supprimer définitivement ton compte ? Pseudo, amis, messages, lieux et abonnement seront effacés. Pense à résilier ton abonnement Premium avant."))return;
-  const {error}=await sb.rpc("delete_my_account");if(error)return toast("Suppression impossible : "+error.message);
+  const {error}=await sb.rpc("delete_my_account");if(error){console.warn(error);return toast("Suppression impossible pour l'instant, réessaie plus tard")};
   try{await sb.auth.signOut()}catch(e){}user=null;$("bAcc").classList.remove("on");authView();toast("Compte supprimé. Tes données sont effacées.")};
 $("aLogout").onclick=async()=>{await sb?.auth.signOut();user=null;$("bAcc").classList.remove("on");authView();toast("Déconnecté (tes lieux restent sur ce téléphone)")};
 sbInit();
@@ -2131,14 +2134,14 @@ async function savePseudo(p){
   p=String(p||"").trim();if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p)){toast("Pseudo : 3 à 20 caractères, lettres, chiffres, . - _");return false}
   const q=me?sb.from("profiles").update({pseudo:p}).eq("id",user.id):sb.from("profiles").insert({id:user.id,pseudo:p});
   const {data,error}=await q.select("id,pseudo").single();
-  if(error){toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Erreur : "+error.message);return false}
+  if(error){toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Pseudo pas enregistré, réessaie dans un instant");return false}
   me=data;toast("Pseudo enregistré : "+me.pseudo);authView();return true;
 }
 async function setAlias(f,a){
   a=String(a||"").trim().slice(0,30);
   if(!a){await sb.from("contact_names").delete().eq("owner",user.id).eq("friend",f.id);delete aliases[f.id];return}
   const {error}=await sb.from("contact_names").upsert({owner:user.id,friend:f.id,alias:a,updated_at:new Date().toISOString()});
-  if(error)return toast("Erreur : "+error.message);aliases[f.id]=a;
+  if(error){console.warn(error);return toast("Ça n'a pas marché, réessaie dans un instant")};aliases[f.id]=a;
 }
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 async function hubStart(){
@@ -2146,7 +2149,7 @@ async function hubStart(){
   if(!me&&guestPseudo){const g=guestPseudo;guestPseudo="";if(!await savePseudo(g))await savePseudo((g.slice(0,16)+Math.floor(Math.random()*900+100)))}
   authView();
   await loadFriends();await loadMsgs();
-  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium ⭐")});
+  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium !")});
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -2281,7 +2284,7 @@ async function pubReport(kind,ll){
   if(error){
     const m=String(error.message).match(/DUP:([0-9a-f-]{36})/);
     if(m){const r=pubReps.find(x=>x.id===m[1]);if(r&&!voted.has(r.id))await vote(r,true);return "C'est déjà signalé, je l'ai confirmé."}
-    return "Erreur : "+error.message.replace(/^.*?: /,"");
+    console.warn(error);return "Erreur : signalement pas envoyé, réessaie dans un instant";
   }
   myPub.add(data.id);try{localStorage.setItem("blip-mypub",JSON.stringify([...myPub].slice(-200)))}catch(e){}
   pubReps.push(data);drawReps();return (RK[kind]||RK.danger)[0]+" signalé à tout le monde. Plus 5 points.";
@@ -2374,7 +2377,7 @@ async function cheapestFuel(kind){
       await setDest([best.r.geom.lon,best.r.geom.lat],"Station "+best.r.ville+" ("+n+" "+best.r[f].toFixed(3).replace(".",",")+" €)");
       return n+" le moins cher : "+best.r[f].toFixed(3).replace(".",",")+" euros, à "+best.r.ville+", "+fmtD(best.d).replace("km"," kilomètres")+"."}
   }
-  return "Erreur : pas de prix "+n+" trouvés autour de toi";
+  return "Erreur : aucun prix trouvé autour de toi pour : "+n;
 }
 // ---------- Parking à l'arrivée ----------
 async function parkingNear(ll){
@@ -2418,7 +2421,7 @@ async function startTrip(ids){
   if(myTrip){await sb.from("trip_viewers").delete().eq("trip_id",myTrip.id);}
   else{
     const {data,error}=await sb.from("trips").insert({dest_name:(destName||"un point").slice(0,80),dest_lng:dest[0],dest_lat:dest[1],lng:pos?.[0],lat:pos?.[1],eta,remaining_m:Math.round(R.dist)}).select("id").single();
-    if(error)return "Erreur : "+error.message;myTrip={id:data.id,viewers:[]};
+    if(error){console.warn(error);return "Erreur : partage impossible pour l'instant, réessaie"};myTrip={id:data.id,viewers:[]};
   }
   const ok=[];for(const id of ids){const {error}=await sb.from("trip_viewers").insert({trip_id:myTrip.id,viewer:id});if(!error)ok.push(id)}
   myTrip.viewers=ok;shareWith=[];shareUI();
@@ -2473,7 +2476,7 @@ function openPay(why){
 }
 function buy(k){
   if(!user){$("pay").classList.add("hide");toast("Connecte-toi d'abord (bouton profil)");$("bAcc").click();return}
-  if(!PAY[k]){toast("Le paiement arrive très bientôt 🙏");return}
+  if(!PAY[k]){toast("Le paiement n'est pas encore ouvert. Reviens très bientôt.");return}
   const u=new URL(PAY[k]);u.searchParams.set("client_reference_id",user.id);if(user.email)u.searchParams.set("prefilled_email",user.email);
   location.href=u.toString();
 }
@@ -2488,21 +2491,28 @@ async function luciaToken(){
 }
 
 // ---------- Invitation par lien : …/blip-gps/?convoi=CODE ----------
-const JKEY="blip-join";let guestPseudo="";
+const JKEY="blip-join";let guestPseudo="",joinOK=null;
 function pendingJoin(){try{const j=JSON.parse(localStorage.getItem(JKEY)||"null");if(j&&Date.now()-j.t<12*3600e3)return j.c}catch(e){}return null}
 function setPending(c){try{c?localStorage.setItem(JKEY,JSON.stringify({c,t:Date.now()})):localStorage.removeItem(JKEY)}catch(e){}}
 (()=>{const q=new URLSearchParams(location.search),c=(q.get("convoi")||"").toUpperCase();
   if(/^[A-HJ-NP-Z2-9]{6}$/.test(c)){setPending(c);q.delete("convoi");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}})();
-async function tryPendingJoin(){const c=pendingJoin();if(!c||!user)return;setPending(null);
-  if(CV&&CV.code===c){toast("Tu es déjà dans ce convoi");return}await cvJoin(c)}
-function openJoin(c){$("joinCode").textContent=c;$("joinSh").classList.remove("hide");setTimeout(()=>$("joinPseudo").focus(),300)}
-$("joinForm").onsubmit=async e=>{e.preventDefault();const p=$("joinPseudo").value.trim();
-  if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p))return toast("Pseudo : 3 à 20 lettres ou chiffres (sans espace)");
+async function tryPendingJoin(){const c=pendingJoin();if(!c||!user)return;
+  if(CV&&CV.code===c){setPending(null);toast("Tu es déjà dans ce convoi");return}
+  if(joinOK===c){setPending(null);joinOK=null;await cvJoin(c);return}
+  openJoin(c)}
+function openJoin(c){$("joinCode").textContent=c;const cf=!!user;$("joinSh").classList.toggle("cf",cf);
+  $("joinTxt").textContent=cf?"Les membres de ce convoi verront ta position en direct tant que tu y restes."+(CV?" Tu quitteras « "+CV.name+" ».":""):"Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte, et elles te verront aussi.";
+  $("joinGo").textContent=cf?"Rejoindre et partager ma position":"Rejoindre";
+  $("joinSh").classList.remove("hide");if(!cf)setTimeout(()=>$("joinPseudo").focus(),300)}
+$("joinForm").onsubmit=async e=>{e.preventDefault();const code=$("joinCode").textContent;
+  if(user){$("joinSh").classList.add("hide");setPending(null);if(/^[A-HJ-NP-Z2-9]{6}$/.test(code))await cvJoin(code);return}
+  const p=$("joinPseudo").value.trim();
+  if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p))return toast("Pseudo : 3 à 20 caractères (lettres, chiffres, . - _)");
   if(!sb)return toast("Connexion au serveur… réessaie dans 2 secondes");
-  guestPseudo=p;const {error}=await sb.auth.signInAnonymously();
+  guestPseudo=p;joinOK=code;const {error}=await sb.auth.signInAnonymously();
   if(error){guestPseudo="";$("joinSh").classList.add("hide");toast("Crée ton compte en 30 s : le convoi sera rejoint tout seul");$("bAcc").click();return}
   $("joinSh").classList.add("hide");toast("C'est parti, je te connecte au convoi…")};
-$("joinAcc").onclick=()=>{$("joinSh").classList.add("hide");$("bAcc").click()};
+$("joinAcc").onclick=()=>{$("joinSh").classList.add("hide");joinOK=null;$("bAcc").click()};
 $("joinNo").onclick=()=>{$("joinSh").classList.add("hide");setPending(null)};
 
 // ---------- Accueil (première ouverture seulement) ----------
@@ -2626,12 +2636,12 @@ async function cvClose(){
 }
 async function cvCreate(name){
   const {data,error}=await sb.rpc("create_convoy",{p_name:name||"Convoi",p_dest_name:dest?(destName||"Destination").slice(0,80):null,p_dest_lng:dest?dest[0]:null,p_dest_lat:dest?dest[1]:null});
-  if(error)return toast(error.message);
+  if(error)return toast(frErr(error));
   await cvOpen(data.id);cvShare();
 }
 async function cvJoin(code){
   const {data,error}=await sb.rpc("join_convoy",{p_code:code});
-  if(error)return toast(error.message);
+  if(error)return toast(frErr(error));
   await cvOpen(data.id);
   if(CV?.dest_lng!=null&&!dest)cvAlert("Destination du convoi : "+(CV.dest_name||"?"),"Suivre",()=>setDest([CV.dest_lng,CV.dest_lat],CV.dest_name||"Destination du convoi"));
 }
@@ -2642,7 +2652,7 @@ async function cvSetPoint(kind){
   const ll=kind==="dest"?dest:(dest||pos);if(!ll)return toast(kind==="dest"?"Mets d'abord une destination":"Position inconnue");
   const nm=kind==="dest"||dest?(destName||"Point"):"Position du chef";
   const {error}=await sb.rpc("set_convoy_point",{p_kind:kind,p_name:nm.slice(0,80),p_lng:+ll[0].toFixed(6),p_lat:+ll[1].toFixed(6)});
-  if(error)return toast(error.message);
+  if(error)return toast(frErr(error));
   if(kind==="meet"){CV.meet_lng=+ll[0].toFixed(6);CV.meet_lat=+ll[1].toFixed(6);CV.meet_name=nm;cvMeet()}else{CV.dest_lng=ll[0];CV.dest_lat=ll[1];CV.dest_name=nm}
   toast(kind==="meet"?"Point de regroupement envoyé à tout le convoi":"Destination envoyée à tout le convoi");
 }
@@ -2776,7 +2786,7 @@ async function sendMsg(f,body,k,withPos){
   const row={recipient:f.id,body:body.slice(0,500),kind:["text","police","danger","info"].includes(k)?k:"text"};
   if(withPos){row.lng=+pos[0].toFixed(6);row.lat=+pos[1].toFixed(6)}
   const {data,error}=await sb.from("messages").insert(row).select("*").single();
-  if(error)return "Erreur : message pas envoyé ("+error.message+")";
+  if(error){console.warn(error);return "Erreur : message pas envoyé, réessaie dans un instant"};
   msgs.unshift(data);drawMsgMarkers();if(thread===f.id)renderThread();
   return "Message envoyé à "+nameOf(f)+(withPos?" avec ta position":"");
 }
@@ -2812,12 +2822,12 @@ function renderHub(){
     const {data:pr}=await sb.from("profiles").select("id,pseudo").ilike("pseudo",p.replace(/[\\%_]/g,"\\$&")).maybeSingle();
     if(!pr)return toast("Aucun compte avec ce pseudo");if(pr.id===user.id)return toast("C'est toi !");
     const {error}=await sb.from("friendships").insert({requester:user.id,addressee:pr.id});
-    if(error)return toast(/duplicate|unique/i.test(error.message)?"Déjà ami ou demande déjà envoyée":"Erreur : "+error.message);
+    if(error)return toast(/duplicate|unique/i.test(error.message)?"Déjà ami ou demande déjà envoyée":"Demande pas envoyée, réessaie dans un instant");
     toast("Demande envoyée à "+pr.pseudo);i.value="";await loadFriends();renderHub()};
   const inc=friends.filter(x=>x.status==="pending"&&x.incoming),out=friends.filter(x=>x.status==="pending"&&!x.incoming),acc=friends.filter(x=>x.status==="accepted");
   if(inc.length){B.append(el("div","hsec","Demandes reçues"));inc.forEach(x=>{const r=el("div","hrow"),a=el("div","av",x.pseudo[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,x.pseudo),el("span",null,"veut t'ajouter"));
     const ok=el("button","hbtn p","Accepter"),no=el("button","hbtn","Refuser");
-    ok.onclick=async()=>{const {error}=await sb.from("friendships").update({status:"accepted"}).eq("id",x.fid);if(error)return toast(error.message);await loadFriends();renderHub()};
+    ok.onclick=async()=>{const {error}=await sb.from("friendships").update({status:"accepted"}).eq("id",x.fid);if(error)return toast(frErr(error));await loadFriends();renderHub()};
     no.onclick=async()=>{await sb.from("friendships").delete().eq("id",x.fid);await loadFriends();renderHub()};
     r.append(a,t,ok,no);B.append(r)})}
   B.append(el("div","hsec","Mes amis"));
@@ -2980,7 +2990,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797636008";
+const APP_VER="1797636355";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
