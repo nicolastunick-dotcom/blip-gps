@@ -58,6 +58,11 @@ svg{display:block}
 .rk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 12px Inter,sans-serif}
 .rk i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal}.rk svg{width:24px;height:24px}
 .rs-n{font-size:11px;color:var(--mute);margin:10px 2px 2px}
+#tripSheet{left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:14px;z-index:32;max-height:72vh;overflow:auto}
+#tsSum{font:600 14px/1.45 Inter,sans-serif;margin-bottom:8px}#tsSum .w{color:#ffb020}#tsSum .r{color:#ff5a6e}#tsSum .g{color:#3ddc84}
+.tsi{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 4px;border-top:1px solid var(--line);color:#fff}
+.tsi i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 12px Inter,sans-serif;font-style:normal;color:#fff}.tsi i svg{width:17px;height:17px}
+.tsi div{min-width:0}.tsi b{display:block;font:700 14px/1.3 Inter,sans-serif}.tsi span{display:block;font-size:12px;color:var(--mute);line-height:1.35}
 #crow2{display:flex;gap:8px;margin-top:8px}#crow2 button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 13px Inter,sans-serif}#crow2 svg{width:17px;height:17px}#crow2 button.on{border-color:var(--cy);color:var(--cy)}
 #bShare{width:50px;height:50px;flex:none;border-radius:50%;background:var(--glass2);border:1px solid var(--line);display:grid;place-items:center;margin-right:6px}#bShare svg{width:22px;height:22px}#bShare.on{background:#1fbf7a;border-color:#1fbf7a}
 #pickSheet,#planSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:22px;padding:14px;z-index:31;max-height:70vh;overflow:auto}
@@ -199,6 +204,7 @@ body.nav #set{top:calc(env(safe-area-inset-top) + 112px)}
 #lim b{color:#111;font:800 15px/1 Inter,sans-serif}
 #spdb small{display:block;font-size:9px;color:var(--mute)}
 #eta{gap:6px}
+#eta{cursor:pointer}#chips{cursor:pointer}
 #eta .st{flex:1 1 0;min-width:0;text-align:center;overflow:hidden}
 #eta .st b{display:block;font:700 clamp(13px,4.6vw,19px)/1.1 Oswald,Impact,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #eta .st b.sm{font-size:clamp(10px,3.2vw,14px);letter-spacing:-.2px}
@@ -281,6 +287,11 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
   <div class="pl-r"><select id="planDay"><option value="0">Aujourd'hui</option><option value="1">Demain</option><option value="2">Après-demain</option></select><input id="planTime" type="time" value="08:00"></div>
   <button class="go h" id="planGo" style="width:100%;height:48px;font-size:18px">Calculer avec le trafic prévu</button>
   <div id="planRes" class="hide"><p id="planTxt"></p><div class="pp-b"><button id="planCal">Ajouter au calendrier</button><button id="planRem">Me le rappeler</button></div></div>
+</div>
+<div id="tripSheet" class="ui glass hide">
+  <div class="rs-h"><b class="h" id="tsT">Détails du trajet</b><button id="tsX" aria-label="Fermer">✕</button></div>
+  <div id="tsSum"></div>
+  <div id="tsList"></div>
 </div>
 <div id="stillQ" class="ui glass hide"><span id="stillT">Toujours là ?</span><button id="stillY">Oui</button><button id="stillN">Non</button></div>
 <form id="auth" class="ui glass hide" autocomplete="on">
@@ -625,8 +636,9 @@ function jamVoice(cd){
     if(!key||J.said[key]||(key==="far"&&J.said.near))continue;
     J.said[key]=true;if(key==="near")J.said.far=true;
     const what=JAMW[J.lvl]||"Bouchon",len=J.end-J.at,lost=J.delay>=60?", environ "+Math.round(J.delay/60)+" minute"+(J.delay>=120?"s":"")+" de perdue"+(J.delay>=120?"s":""):"";
-    const t=J.lvl===4?(key==="in"?"Attention, route fermée.":"Attention, dans "+sayDist(ahead)+", la route est fermée."):
-      key==="in"?what+" sur "+sayDist(Math.max(50,len))+lost+".":"Dans "+sayDist(ahead)+", "+what.toLowerCase()+" sur "+sayDist(Math.max(50,len))+lost+".";
+    const rd=roadAt(J.at),onRd=rd?" sur "+rd.split(" · ").pop():"";
+    const t=J.lvl===4?(key==="in"?"Attention, route fermée"+onRd+".":"Attention, dans "+sayDist(ahead)+", la route est fermée"+onRd+"."):
+      key==="in"?what+onRd+" sur "+sayDist(Math.max(50,len))+lost+".":"Dans "+sayDist(ahead)+", "+what.toLowerCase()+onRd+" sur "+sayDist(Math.max(50,len))+lost+".";
     toast(t);if(cfg.jamVoice)sayQ(t);
     break;
   }
@@ -641,7 +653,8 @@ async function trafficInfo(){
     const j=await (await fetch(TT+"?mode=jams",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pts})})).json();
     if(dest!==d0||R!==R0||!j.time)return;ttInfo=j;j._R=R;
     const near=p=>{let bi=0,bd=1e18;for(let i=0;i<c.length;i++){const d=(c[i][0]-p[0])**2+(c[i][1]-p[1])**2;if(d<bd){bd=d;bi=i}}return R.cum[bi]};
-    R.jams=(j.jams||[]).map(x=>({lvl:x.lvl,delay:x.delay||0,at:near(x.coords[0]),end:near(x.coords[x.coords.length-1]),said:{}})).filter(x=>x.end>=x.at).sort((a,b)=>a.at-b.at);
+    R.jams=(j.jams||[]).map(x=>({lvl:x.lvl,delay:x.delay||0,speed:x.speed,ll:x.coords[0],at:near(x.coords[0]),end:near(x.coords[x.coords.length-1]),said:{}})).filter(x=>x.end>=x.at).sort((a,b)=>a.at-b.at);
+    R.tolls=(j.tolls||[]).map(x=>({ll:x.a,at:near(x.a),end:near(x.b),m:x.m})).filter(x=>x.end>x.at&&x.m>300).sort((a,b)=>a.at-b.at);
     jamGeo={type:"FeatureCollection",features:(j.jams||[]).map(x=>({type:"Feature",properties:{lvl:x.lvl},geometry:{type:"LineString",coordinates:x.coords}}))};
     map.getSource("jam")?.setData(jamGeo);
     if(nav)return;
@@ -1214,6 +1227,12 @@ async function luciaLocal(raw){
   if(/\b(on arrive quand|heure d arrivee|combien de temps|c est (encore )?loin|il reste combien|reste combien|on est loin)\b/.test(s)){luciaSay(remainText());return true}
   if(/\b(je roule a combien|ma vitesse|limitation|vitesse (max|maximale|autorisee))\b/.test(s)){
     luciaSay((nav?"Tu roules à "+spU(curSpeed||0)+" "+spLab()+". ":"")+(curLim?"Ici c'est limité à "+kmhU(curLim)+".":"Je ne connais pas la limitation ici."));return true}
+  if(/\b(ou sont|ou est|ou ca|a quel endroit|a quel moment|detail|details)\b/.test(s)&&/\b(bouchons?|embouteillages?|peages?|trafic|ca bouchonne)\b/.test(s)){
+    if(!R){luciaSay("Mets d'abord une destination.");return true}
+    const cd=nav&&pos?curPos(R).d:0,js=(R.jams||[]).filter(x=>x.end>cd);
+    openTrip();
+    if(/peage/.test(s)){const t=(R.tolls||[]).filter(x=>x.end>cd);luciaSay(t.length?"Premier péage "+(nav?"dans ":"au kilomètre ")+kmTxt(Math.max(0,t[0].at-cd)).replace("km","kilomètres")+(roadAt(t[0].at)?", sur "+roadAt(t[0].at):"")+".":"Pas de péage sur ton trajet.");return true}
+    luciaSay(js.length?js.slice(0,3).map(x=>(x.lvl===4?"Route fermée":x.lvl>=2?"Bouchon":"Ralentissement")+(roadAt(x.at)?" sur "+roadAt(x.at):"")+", dans "+kmTxt(Math.max(0,x.at-cd)).replace("km","kilomètres")+(x.delay>=60?", "+Math.round(x.delay/60)+" minutes de perdues":"")).join(". ")+".":"Pas de bouchon sur ta route.");return true}
   if(/\b(trafic|bouchons?|embouteillages?|circulation)\b/.test(s)&&/\b(sur (la route|le trajet|mon trajet)|du trafic|des bouchons|beaucoup|comment est|ca roule|y a t il|est ce qu)\b/.test(s)&&!/\b(ici|signale)\b/.test(s)){
     if(!R){luciaSay("Mets d'abord une destination, et je te dis.");return true}
     if(!ttInfo){luciaSay("Je n'ai pas encore les infos trafic pour ce trajet.");return true}
@@ -1637,6 +1656,46 @@ function repStart(){
   if(repChan)sb.removeChannel(repChan);
   repChan=sb.channel("reports").on("postgres_changes",{event:"INSERT",schema:"public",table:"reports"},p=>{const r=p.new;if(!pubReps.find(x=>x.id===r.id)){pubReps.push(r);drawReps()}}).subscribe();
 }
+// ---------- Détails du trajet (comme Waze) : tout ce qui t'attend, route par route ----------
+function roadAt(d){
+  if(!R||!R.steps)return "";let k=0;for(let i=0;i<R.mD.length;i++){if(R.mD[i]<=d)k=i;else break}
+  for(let j=k;j>=Math.max(0,k-2);j--){const st=R.steps[j];const ref=(st.ref||"").split(";")[0].trim(),nm=(st.name||"").trim();
+    if(ref||nm)return ref&&nm&&!nm.includes(ref)?ref+" · "+nm:(ref||nm)}
+  return "";
+}
+function kmTxt(d){return (d/1000).toFixed(d<10000?1:0).replace(".",",")+" km"}
+function openTrip(){
+  if(!R){toast("Pas de trajet en cours");return}
+  const cd=nav&&pos?curPos(R).d:0,left=Math.max(0,R.len-cd),tt=ttInfo&&ttInfo._R===R?ttInfo:null;
+  const sec=(tt?tt.time:R.dur)*left/R.len;
+  $("tsT").textContent=destName||"Détails du trajet";
+  const S=$("tsSum");S.innerHTML="";
+  S.append(el("div",null,fmtD(left)+" · "+fmtT(sec)+" · arrivée "+hhmm(sec)));
+  if(tt){const sh=(R.jams||[]).some(x=>x.lvl===4);const l=el("div",sh?"r":tt.delay>=60?"w":"g",sh?"Route fermée sur le trajet":tt.delay>=60?"Bouchons : +"+fmtT(tt.delay)+" au total":"Trafic fluide sur tout le trajet");S.append(l)}
+  else S.append(el("div",null,"Trafic : en cours de chargement…"));
+  if(R.tolls&&R.tolls.length){const m=R.tolls.reduce((a,x)=>a+x.m,0);S.append(el("div",null,"Péages : "+fmtD(m)+" payants, ≈ "+Math.max(1,Math.round(m/1000*0.11))+" € (estimation)"))}
+  const items=[];
+  (R.jams||[]).forEach(x=>items.push({at:x.at,ll:x.ll,col:x.lvl===4?"#9b0f2a":x.lvl>=3?"#ff2d2d":x.lvl===2?"#ff7a00":"#ffb020",ic:x.lvl===4?"⛔":"!",
+    t:x.lvl===4?"Route fermée":x.lvl>=3?"Gros bouchon":x.lvl===2?"Bouchon":"Ralentissement",
+    d:"sur "+fmtD(Math.max(50,x.end-x.at))+(x.delay>=60?" · +"+fmtT(x.delay):"")+(x.speed?" · ~"+Math.round(x.speed)+" km/h":"")}));
+  (R.tolls||[]).forEach(x=>items.push({at:x.at,ll:x.ll,col:"#6b7280",ic:"€",t:"Péage",d:"section payante de "+fmtD(x.m)+" · ≈ "+Math.max(1,Math.round(x.m/1000*0.11))+" €"}));
+  (pubReps||[]).forEach(r=>{if(r._R!==R){let bi=-1,bd=1e9;for(let i=0;i<R.coords.length;i+=2){const dd=dist(R.coords[i],[r.lng,r.lat]);if(dd<bd){bd=dd;bi=i}}r._R=R;r._at=bd<45?R.cum[bi]:null}
+    if(r._at!=null)items.push({at:r._at,ll:[r.lng,r.lat],col:(RK[r.kind]||RK.danger)[1],svg:(RK[r.kind]||RK.danger)[2],t:(RK[r.kind]||RK.danger)[0],d:"signalé "+ago(r.created_at)+(r.ups?" · confirmé "+r.ups+" fois":"")})});
+  const L=$("tsList");L.innerHTML="";
+  const shown=items.filter(x=>x.at>=cd-30).sort((a,b)=>a.at-b.at);
+  if(!shown.length)L.append(el("p","rs-n",tt?"Rien à signaler sur ta route : pas de bouchon, de péage ni de signalement.":"Les infos trafic arrivent dans quelques secondes…"));
+  shown.forEach(x=>{const b=el("button","tsi"),i=el("i");i.style.background=x.col;
+    if(x.svg)i.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="'+x.svg+'"/></svg>';else i.textContent=x.ic;
+    const road=roadAt(x.at),where=nav?"dans "+kmTxt(Math.max(0,x.at-cd)):"km "+kmTxt(x.at).replace(" km","");
+    const tx=el("div");tx.append(el("b",null,x.t+(road?" · "+road:"")),el("span",null,where+" · "+x.d));b.append(i,tx);
+    b.onclick=()=>{if(nav){toast(x.t+(road?" sur "+road:"")+", "+where);return}$("tripSheet").classList.add("hide");follow=false;recBtn();map.flyTo({center:x.ll,zoom:14.5,duration:900})};L.append(b)});
+  const fin=el("div","tsi"),fi=el("i",null,"🏁");fi.style.background="#ff3fb4";const ft=el("div");ft.append(el("b",null,"Arrivée · "+(destName||"destination")),el("span",null,(nav?"dans ":"")+kmTxt(left)+" · vers "+hhmm(sec)));fin.append(fi,ft);L.append(fin);
+  $("tripSheet").classList.remove("hide");
+}
+$("tsX").onclick=()=>$("tripSheet").classList.add("hide");
+// ouvrir : toucher (ou rester appuyé) sur la barre du bas en navigation, ou sur les chiffres de la fiche avant de partir
+$("eta").addEventListener("click",e=>{if(e.target.closest("button"))return;openTrip()});
+$("chips").addEventListener("click",()=>openTrip());
 // ---------- Guidage pro : panneaux et voies ----------
 const LANEP={straight:"M11 21V7H7l5-5 5 5h-4v14z",left:"M13 21v-8a2 2 0 0 0-2-2H8v3L3 9l5-5v3h3a6 6 0 0 1 6 6v8z",right:"M11 21v-8a2 2 0 0 1 2-2h3v3l5-5-5-5v3h-3a6 6 0 0 0-6 6v8z","slight left":"M12 21v-7L7.6 9.6 5.5 11.7 5 4l7.7.5-2.1 2.1L15 11v10z","slight right":"M12 21v-7l4.4-4.4 2.1 2.1L19 4l-7.7.5 2.1 2.1L9 11v10z","sharp left":"M13 21V12H7.8l2.1 2.1-1.8 1.8L3 10.8 8.1 5.7l1.8 1.8L7.8 9.6H15.5v11.4z","sharp right":"M11 21V12h5.2l-2.1 2.1 1.8 1.8L21 10.8l-5.1-5.1-1.8 1.8 2.1 2.1H8.5v11.4z",uturn:"M8 21V9a5 5 0 0 1 10 0v4h3l-4 5-4-5h3V9a3 3 0 0 0-6 0v12z"};
 function signLanes(st,md){
@@ -2026,7 +2085,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797614255";
+const APP_VER="1797614369";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
