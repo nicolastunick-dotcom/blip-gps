@@ -603,6 +603,28 @@ button.sr{transition:background .15s}button.sr:active{background-color:var(--sf3
 .hin input::placeholder{text-transform:none}
 #auth .shd h3{text-transform:none;margin:0}
 body:has(#hub:not(.hide)) #toast,body:has(#set:not(.hide)) #toast,body:has(#auth:not(.hide)) #toast{top:calc(env(safe-area-inset-top) + 14px)}
+
+/* Relecture 1 */
+#res{z-index:7}
+.maplibregl-ctrl-attrib.maplibregl-compact{background:rgba(23,17,42,.85)!important;color:rgba(255,255,255,.7)}
+.maplibregl-ctrl-attrib.maplibregl-compact a{color:rgba(255,255,255,.8)}
+.maplibregl-ctrl-attrib-button{filter:invert(1);opacity:.7}
+body.nav .maplibregl-ctrl-bottom-right{top:auto;bottom:calc(env(safe-area-inset-bottom) + 100px)}
+#simTag{display:none;left:12px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:6;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:99px;background:#17112a;border:1px solid rgba(255,255,255,.1);font:600 13px var(--fb);white-space:nowrap;box-shadow:0 10px 24px -8px rgba(0,0,0,.7)}
+body.sim #simTag{display:flex}
+#simTag button{height:30px;padding:0 12px;border-radius:99px;background:rgba(255,255,255,.12);font:700 12.5px var(--fb)}
+@media (max-width:380px){#simTag span{font-size:12px}}
+
+/* Relecture 2 : lisibilité, cibles, contraste */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:root{--tx3:rgba(255,255,255,.54);--accb:color-mix(in srgb,var(--acc) 78%,#000)}
+.hbtn.p,#auth .pri,#pickGo,#planGo,#cvBar button:not(.x),.bub.bme,.sw.on{background:var(--accb)}
+.plans em,.eyebrow{color:color-mix(in srgb,var(--acc) 70%,#fff)}
+.icb{position:relative}.icb::before{content:"";position:absolute;inset:-5px}
+.icb.bk::before{inset:-7px -7px -7px -9px}
+.seg button{height:40px}.seg{padding:2px}
+#quit,#bShare{width:48px;height:48px}
+#res{background:rgba(23,17,42,.97);backdrop-filter:none;-webkit-backdrop-filter:none}
 </style>
 </head>
 <body>
@@ -752,13 +774,13 @@ body:has(#hub:not(.hide)) #toast,body:has(#set:not(.hide)) #toast,body:has(#auth
     <div id="opts" class="hide"></div>
     <div id="crow" class="hide">
       <button class="go h" id="bGo"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="#fff"/></svg>GO</button>
-      <button class="ib" id="bDemo" aria-label="Démo du trajet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff"/></svg></button>
       <button class="ib" id="bName" aria-label="Enregistrer ce lieu"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg></button>
       <button class="ib" id="bClr" aria-label="Effacer le point"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
-    <div id="crow2" class="hide"><button id="bPlan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planifier</button><button id="bShareR"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg><span id="shareLab">Partager</span></button><button id="bPark"><b style="font:800 15px var(--fb);color:#4da3ff">P</b>Parking</button><button id="bConv"><svg viewBox="0 0 24 24" fill="none" stroke="#ff2bd6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h7l1-3h3l1 3h6"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/><path d="M5 11l2-4h4"/></svg>Convoi</button></div>
+    <div id="crow2" class="hide"><button id="bDemo" aria-label="Aperçu du trajet, sans bouger"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>Aperçu</button><button id="bPlan"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Planifier</button><button id="bShareR"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg><span id="shareLab">Partager</span></button><button id="bPark"><b style="font:800 15px var(--fb);color:#4da3ff">P</b>Parking</button><button id="bConv"><svg viewBox="0 0 24 24" fill="none" stroke="#ff2bd6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h7l1-3h3l1 3h6"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/><path d="M5 11l2-4h4"/></svg>Convoi</button></div>
     <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h">OK</button></form>
   </div>
+  <div id="simTag" class="ui"><span>Aperçu · pas ta vraie position</span><button id="simStop" type="button">Arrêter</button></div>
   <div id="eta" class="glass hide">
     <div id="spdb"><div><b class="h" id="spd">--</b><small id="spdu">KM/H</small></div></div><div id="lim" class="hide"><b id="limv">50</b></div>
     <div class="st"><b id="etat">--</b><span>restant</span></div>
@@ -768,7 +790,7 @@ body:has(#hub:not(.hide)) #toast,body:has(#set:not(.hide)) #toast,body:has(#auth
     <button id="quit" aria-label="Quitter la navigation"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </div>
-<div id="toast" class="ui hide"></div>
+<div id="toast" class="ui hide" aria-hidden="true"></div><div id="srLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <script src="vendor/maplibre-4.7.1/maplibre-gl.js"></script>
 <script>
@@ -1012,6 +1034,7 @@ function addRoute(){
   if(!map.getSource("jam"))map.addSource("jam",{type:"geojson",data:jamGeo});
   if(!map.getLayer("jamc"))map.addLayer({id:"jamc",type:"line",source:"jam",layout:lay,paint:{"line-color":["match",["get","lvl"],1,"#ffb020",2,"#ff7a00",3,"#ff2d2d",4,"#9b0f2a","#ff7a00"],"line-width":W(3.6,15)}},"rn");
 }
+const attrMin=()=>document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");setTimeout(attrMin,400);map.on("load",()=>setTimeout(attrMin,60));
 map.on("style.load",()=>{addIcons();addRoute();drawRep()});
 
 // Marqueurs
@@ -1046,7 +1069,7 @@ const fmtD=d=>{if(cfg.units==="mi"){const mi=d/1609.34;return mi<0.1?Math.max(10
 const spU=ms=>Math.round(ms*(cfg.units==="mi"?2.237:3.6)),kmhU=k=>cfg.units==="mi"?Math.round(k/1.609/5)*5:k,spLab=()=>cfg.units==="mi"?"mph":"km/h";
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")};
 const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-let tt;function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
+let tt;function toast(t){const e=$("toast");e.textContent=t;const L=$("srLive");L.textContent="";requestAnimationFrame(()=>L.textContent=t);e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
 function card(t,s,btns){$("card").classList.remove("hide");$("cs").style.color="";$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns);$("crow2").classList.toggle("hide",!btns||!dest)}
 function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
 function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
@@ -1536,9 +1559,11 @@ function progress(){
   $("etat").textContent=fmtT(t);$("etad").textContent=rem>=100000?Math.round(rem/1000)+" km":fmtD(rem);$("etaa").textContent=hhmm(t);
   ["etat","etad","etaa"].forEach(id=>$(id).classList.toggle("sm",$(id).textContent.length>6));
   if(dist(pos,dest)<25||rem<20){
-    $("idist").textContent="Arrivé";$("iang").textContent="";$("itxt").textContent="Tu es à destination.";$("instr").classList.remove("warn");stopSim();
+    $("idist").textContent="Arrivé";$("iang").textContent="";$("itxt").textContent="Tu es à destination"+(destName?" : "+destName:"")+".";$("instr").classList.remove("warn");stopSim();
+    $("isign").classList.add("hide");$("ilanes").classList.add("hide");lastArrow=null;$("arw").innerHTML='<path d="M7 21V4M7 4.5h11l-2.5 4 2.5 4H7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+    $("etat").textContent="0 min";$("etad").textContent="0 m";$("etaa").textContent=hhmm(0);
     if(!R.warned.end){R.warned.end=1;if(!agentOn&&cfg.voice)speak("Tu es arrivé")}
-    setTimeout(()=>{if(nav)stopNav();clearDest()},3000);return;
+    if(!R.endT)R.endT=setTimeout(()=>{if(nav)stopNav();clearDest()},6000);return;
   }
 }
 
@@ -1575,7 +1600,7 @@ function stopNav(){
 }
 
 function startSim(){
-  if(!R)return;stopSim();
+  if(!R)return;stopSim();document.body.classList.add("sim");
   let i=0,cur=R.coords[0].slice();const v=14;
   sim=setInterval(()=>{
     let step=v*0.25;
@@ -1589,7 +1614,7 @@ function startSim(){
     if(i>=R.coords.length-1)stopSim();
   },250);
 }
-function stopSim(){if(sim){clearInterval(sim);sim=null}}
+function stopSim(){if(sim){clearInterval(sim);sim=null}document.body.classList.remove("sim")}
 
 // ---------- Recherche ----------
 let qt;
@@ -2871,8 +2896,8 @@ function sRow(icon,title,sub,right,onclick){
 }
 function sw(key,after){const b=el("button","sw"+(cfg[key]?" on":""));b.setAttribute("role","switch");b.setAttribute("aria-checked",!!cfg[key]);
   b.onclick=e=>{e.stopPropagation();cfg[key]=!cfg[key];saveCfg();b.classList.toggle("on",cfg[key]);b.setAttribute("aria-checked",cfg[key]);applyCfg();after&&after()};return b}
-function seg(key,opts){const d=el("div","seg");opts.forEach(([v,l])=>{const b=el("button",cfg[key]===v?"on":"",l);b.onclick=()=>{cfg[key]=v;saveCfg();[...d.children].forEach(x=>x.classList.toggle("on",x===b));applyCfg()};d.append(b)});return d}
-function swRow(icon,title,sub,key,after){const r=sRow(icon,title,sub,null,null);const s2=sw(key,after);r.append(s2);r.onclick=()=>s2.click();r.style.cursor="pointer";return r}
+function seg(key,opts){const d=el("div","seg");d.setAttribute("role","group");opts.forEach(([v,l])=>{const b=el("button",cfg[key]===v?"on":"",l);b.setAttribute("aria-pressed",cfg[key]===v);b.onclick=()=>{cfg[key]=v;saveCfg();[...d.children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)});applyCfg()};d.append(b)});return d}
+function swRow(icon,title,sub,key,after){const r=sRow(icon,title,sub,null,null);const s2=sw(key,after);s2.setAttribute("aria-label",title);r.append(s2);r.onclick=()=>s2.click();r.style.cursor="pointer";return r}
 function group(...rows){const g=el("div","sg");rows.forEach(x=>x&&g.append(x));return g}
 const chev=v=>{const f=document.createDocumentFragment();if(v)f.append(el("span","val",v));{const c=el("span","chev");c.innerHTML='<svg viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>';f.append(c)};return f};
 function page(title,build){$("setTitle").textContent=title;$("setBack").classList.toggle("hide",title==="Paramètres");const B=$("setBody");B.classList.toggle("sub",title!=="Paramètres");B.innerHTML="";build(B);B.scrollTop=0}
@@ -2949,7 +2974,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797634201";
+const APP_VER="1797635297";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
@@ -2983,7 +3008,7 @@ map.on("dragstart",()=>menuOpen(false));
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
 $("nb").addEventListener("submit",e=>{e.preventDefault();const v=$("nbi").value.trim();if(!v||!dest)return;addFav(v,dest);destName=v;$("ct").textContent=v;$("nb").classList.add("hide");$("nbi").blur()});
 $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
-$("bDemo").onclick=()=>{startNav();startSim()};
+$("bDemo").onclick=()=>{startNav();startSim()};$("simStop").onclick=()=>{stopSim();if(nav)stopNav()};
 $("bClr").onclick=clearDest;
 $("quit").onclick=stopNav;
 $("bRec").onclick=()=>{follow=true;recBtn();gpsDot();if(pos)lockCam()};
