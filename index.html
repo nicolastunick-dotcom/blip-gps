@@ -77,7 +77,12 @@ svg{display:block}
 /* Navigation */
 #instr{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;border-radius:24px;padding:12px;display:flex;align-items:center;gap:14px}
 #arwb{width:68px;height:68px;flex:none;border-radius:18px;background:linear-gradient(145deg,var(--acc),#a42bd6);display:grid;place-items:center}
-#arw{width:44px;height:44px;transition:transform .3s}
+#arw{width:52px;height:52px}
+#instr.warn{border-color:#ff5a3c;box-shadow:0 0 0 2px rgba(255,90,60,.6),0 10px 30px rgba(0,0,0,.35)}
+#instr.warn #arwb{background:linear-gradient(145deg,#ff5a3c,#ff2d55);animation:blink .8s infinite alternate}
+@keyframes blink{to{filter:brightness(1.35)}}
+#iang{display:inline-block;margin-left:8px;font:600 14px/1 Inter,sans-serif;color:var(--cy);vertical-align:middle}
+#instr.warn #iang{color:#ffb199}
 #idist{font-size:36px;line-height:1}
 #itxt{font-size:15px;color:var(--mute);margin-top:4px;line-height:1.25}
 #eta{border-radius:24px;padding:10px;display:flex;align-items:center;gap:10px}
@@ -131,7 +136,7 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 
 <div id="instr" class="ui glass hide">
   <div id="arwb"><svg id="arw" viewBox="0 0 24 24"><path d="M12 2 20 12h-5v10H9V12H4z" fill="#fff"/></svg></div>
-  <div style="flex:1"><div class="h" id="idist">--</div><div id="itxt">—</div></div>
+  <div style="flex:1"><div><span class="h" id="idist">--</span><span id="iang"></span></div><div id="itxt">—</div></div>
 </div>
 
 <div id="bottom" class="ui">
@@ -337,6 +342,8 @@ function onPos(ll,hd,spd){
   meM.setLngLat(ll).setRotation(heading).addTo(map);
   if(first){first=false;if(!dest)map.flyTo({center:ll,zoom:16})}
   else if(!nav&&follow)map.easeTo({center:ll,duration:700});
+  if(spd!=null&&spd>=0)curSpeed=spd;else if(prev&&lastPT){const dt=(Date.now()-lastPT)/1000;if(dt>0.3)curSpeed=dist(prev,ll)/dt}
+  lastPT=Date.now();
   $("spd").textContent=(spd!=null&&spd>=0)?Math.round(spd*3.6):"--";
   if(nav){
     map.easeTo({center:ll,bearing:heading,pitch:60,zoom:17,duration:sim?260:900,easing:t=>t,padding:{top:innerHeight*.35,bottom:0,left:0,right:0}});
@@ -375,7 +382,7 @@ async function route(fit){
     const j=await (await fetch(u)).json();
     if(j.code!=="Ok"||!j.routes.length)throw new Error("no route");
     const r=j.routes[0];
-    R={coords:r.geometry.coordinates,steps:r.legs[0].steps,dist:r.distance,dur:r.duration};stepI=1;
+    R={coords:r.geometry.coordinates,steps:r.legs[0].steps,dist:r.distance,dur:r.duration};stepI=1;prep(R);
     routeGeo={type:"Feature",properties:{},geometry:r.geometry};
     map.getSource("r")?.setData(routeGeo);
     if(!nav){
@@ -411,24 +418,104 @@ function fr(s){
   }
 }
 
+// ---------- Géométrie du trajet ----------
+const adiff=(a,b)=>((b-a+540)%360)-180;
+function prep(R){
+  const c=R.coords;R.cum=[0];for(let i=1;i<c.length;i++)R.cum.push(R.cum[i-1]+dist(c[i-1],c[i]));
+  R.len=R.cum[R.cum.length-1]||1;
+  let acc=0;R.mD=R.steps.map(st=>{const d=acc;acc+=st.distance;return d});
+  R.idx=0;R.warned={};
+  // virages le long du trajet (hors carrefours)
+  R.bends=[];let inB=null;
+  for(let d=20;d<R.len-20;d+=10){
+    const t=adiff(hAt(R,d-20),hAt(R,d+20));
+    if(Math.abs(t)>22){if(!inB)inB={s:d,e:d};else inB.e=d}
+    else if(inB){addBend(R,inB);inB=null}
+  }
+  if(inB)addBend(R,inB);
+}
+function addBend(R,b){
+  const ang=adiff(hAt(R,b.s-25),hAt(R,b.e+25));
+  if(Math.abs(ang)<35)return;
+  const at=(b.s+b.e)/2;
+  if(R.mD.some(m=>Math.abs(m-at)<40))return; // c'est un carrefour, déjà annoncé
+  const L=Math.max(10,b.e-b.s-10),rad=L/(Math.abs(ang)*Math.PI/180);
+  const safe=Math.max(20,Math.min(110,Math.round(Math.sqrt(2.8*rad)*3.6/5)*5));
+  R.bends.push({s:b.s,at,ang,safe});
+}
+function ptAt(R,d){
+  const c=R.coords,cum=R.cum;d=Math.max(0,Math.min(R.len,d));
+  let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<=d)lo=m;else hi=m}
+  const seg=cum[hi]-cum[lo]||1,f=(d-cum[lo])/seg;
+  return [c[lo][0]+(c[hi][0]-c[lo][0])*f,c[lo][1]+(c[hi][1]-c[lo][1])*f];
+}
+function hAt(R,d){return brg(ptAt(R,d-8),ptAt(R,d+8))}
+function curPos(R){
+  const c=R.coords;let bi=R.idx,bd=1e12;
+  const from=Math.max(0,R.idx-15),to=Math.min(c.length-1,R.idx+250);
+  for(let i=from;i<=to;i++){const d=dist(pos,c[i]);if(d<bd){bd=d;bi=i}}
+  if(bd>80){for(let i=0;i<c.length;i++){const d=dist(pos,c[i]);if(d<bd){bd=d;bi=i}}}
+  R.idx=bi;
+  // projection sur le segment suivant
+  let along=R.cum[bi];
+  if(bi<c.length-1){const seg=R.cum[bi+1]-R.cum[bi];const a=dist(pos,c[bi]),b2=dist(pos,c[bi+1]);
+    if(seg>0){const x=(a*a-b2*b2+seg*seg)/(2*seg);along+=Math.max(0,Math.min(seg,x))}}
+  return {d:along,off:bd};
+}
+function arrowSVG(deg){
+  const d=Math.max(-165,Math.min(165,deg)),r=d*Math.PI/180;
+  const mx=12,my=12.5,L=7,ex=mx+L*Math.sin(r),ey=my-L*Math.cos(r);
+  const dx=Math.sin(r),dy=-Math.cos(r),px=Math.cos(r),py=Math.sin(r);
+  const cx=mx,cy=my-Math.min(4,L*0.5);
+  const tip=[ex+dx*3.6,ey+dy*3.6],l=[ex+px*3.4,ey+py*3.4],rr=[ex-px*3.4,ey-py*3.4];
+  return `<path d="M12 23V${my}Q${cx} ${cy} ${ex.toFixed(2)} ${ey.toFixed(2)}" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>`+
+    `<path d="M${tip[0].toFixed(2)} ${tip[1].toFixed(2)}L${l[0].toFixed(2)} ${l[1].toFixed(2)}L${rr[0].toFixed(2)} ${rr[1].toFixed(2)}Z" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>`;
+}
+function bendWord(a){const x=Math.abs(a),side=a>0?"à droite":"à gauche";
+  return x<45?"Courbe "+side:x<90?"Virage "+side:x<140?"Virage serré "+side:"Épingle "+side}
+let curSpeed=0,lastArrow="",lastPT=0;
+function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$("arw").innerHTML=arrowSVG(deg)}}
+
 function progress(){
   if(!R||!pos)return;
+  const {d:cd,off}=curPos(R);
   const st=R.steps;
-  while(stepI<st.length-1&&dist(pos,st[stepI].maneuver.location)<22)stepI++;
-  const s=st[Math.min(stepI,st.length-1)];
-  $("idist").textContent=fmtD(dist(pos,s.maneuver.location));
-  $("itxt").textContent=fr(s);
-  const a=s.maneuver.type==="arrive"?0:(ANG[s.maneuver.modifier]??0);
-  $("arw").style.transform="rotate("+a+"deg)";
-  let bi=0,bd=1e12;R.coords.forEach((c,i)=>{const d=dist(pos,c);if(d<bd){bd=d;bi=i}});
-  let rem=bd;for(let i=bi;i<R.coords.length-1;i++)rem+=dist(R.coords[i],R.coords[i+1]);
-  const t=R.dur*rem/Math.max(R.dist,1);
+  // prochaine manœuvre devant nous
+  let i=st.findIndex((x,k)=>k>0&&R.mD[k]>cd+8);if(i<0)i=st.length-1;
+  const s=st[i],mDist=Math.max(0,R.mD[i]-cd);
+  // prochain virage (hors carrefour) devant nous
+  const b=R.bends.find(x=>x.at>cd-15&&x.at<cd+400);
+  const bDist=b?Math.max(0,b.s-cd):1e9;
+  const showBend=b&&bDist<mDist&&bDist<300;
+  const kmh=Math.round(curSpeed*3.6);
+  let warn=false;
+  if(showBend){
+    const ang=b.ang;setArrow(ang);
+    $("idist").textContent=bDist<15?"Maintenant":fmtD(bDist);
+    $("iang").textContent=Math.round(Math.abs(ang))+"°";
+    warn=kmh>b.safe+8&&bDist<250;
+    $("itxt").textContent=bendWord(ang)+(warn?" — ralentis à "+b.safe+" km/h":" · "+b.safe+" km/h conseillés");
+    const key=Math.round(b.at);
+    if(warn&&!R.warned[key]){R.warned[key]=1;if(!agentOn)speak("Attention, "+bendWord(ang).toLowerCase()+", ralentis à "+b.safe)}
+  }else{
+    let ang=s.maneuver.type==="arrive"?0:adiff(hAt(R,R.mD[i]-20),hAt(R,R.mD[i]+30));
+    if(s.maneuver.modifier==="uturn")ang=180;
+    setArrow(s.maneuver.type==="arrive"?0:ang);
+    $("idist").textContent=s.maneuver.type==="arrive"?fmtD(mDist):(mDist<15?"Maintenant":fmtD(mDist));
+    $("iang").textContent=s.maneuver.type==="arrive"||Math.abs(ang)<15?"":Math.round(Math.abs(ang))+"°";
+    $("itxt").textContent=fr(s);
+    const key="m"+i;
+    if(mDist<120&&mDist>30&&!R.warned[key]&&s.maneuver.type!=="depart"){R.warned[key]=1;if(!agentOn)speak((mDist<60?"":"Dans "+Math.round(mDist/10)*10+" mètres, ")+fr(s))}
+  }
+  $("instr").classList.toggle("warn",warn);
+  const rem=Math.max(0,R.len-cd),t=R.dur*rem/R.len;
   $("etat").textContent=fmtT(t);$("etad").textContent=fmtD(rem);$("etaa").textContent=hhmm(t);
-  if(dist(pos,dest)<25){
-    $("idist").textContent="Arrivé";$("itxt").textContent="Tu es à destination.";stopSim();
+  if(dist(pos,dest)<25||rem<20){
+    $("idist").textContent="Arrivé";$("iang").textContent="";$("itxt").textContent="Tu es à destination.";$("instr").classList.remove("warn");stopSim();
+    if(!R.warned.end){R.warned.end=1;if(!agentOn)speak("Tu es arrivé")}
     setTimeout(()=>{if(nav)stopNav();clearDest()},3000);return;
   }
-  if(bd>60&&!sim&&Date.now()-lastRe>10000){lastRe=Date.now();toast("Recalcul de l'itinéraire…");route(false)}
+  if(off>60&&!sim&&Date.now()-lastRe>10000){lastRe=Date.now();toast("Recalcul de l'itinéraire…");speak("Recalcul");route(false)}
 }
 
 // ---------- Navigation ----------
