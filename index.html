@@ -59,19 +59,35 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .me{width:36px;height:36px;filter:drop-shadow(0 0 8px var(--acc))}
 .wp{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 0 0 3px #0007,0 0 22px var(--acc)}
 .maplibregl-ctrl-attrib{font-size:10px}
+#bMic.on{background:var(--acc);border-color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,63,180,.25)}}
+#res .fr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#res .fr button{border:0}
+#res .fr .x{width:48px;flex:none;text-align:center;opacity:.6}
+#nb{display:flex;gap:8px;margin-top:10px}
+#nbi{flex:1;height:44px;border-radius:12px;border:2px solid var(--line);background:#0006;color:#fff;padding:0 12px;font-size:16px}
+.fav{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.fav i{width:22px;height:22px;border-radius:50%;background:#ffc83d;border:3px solid #fff;box-shadow:0 0 0 2px #0008;display:grid;place-items:center;font:700 12px/1 Inter,sans-serif;color:#1a1033;font-style:normal}
+.fav b{margin-top:2px;font:600 11px/1.2 Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
 </style>
 </head>
 <body>
 <div id="map"></div>
 
 <div id="top" class="ui">
-  <input id="q" type="search" placeholder="Rechercher une adresse…" autocomplete="off" enterkeyhint="search">
+  <input id="q" type="search" placeholder="Adresse, lieu enregistré ou « banque la plus proche »" autocomplete="off" enterkeyhint="search">
   <button class="btn" id="bTheme" aria-label="Changer de style">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="#fff"/></svg>
   </button>
 </div>
 <div id="res" class="ui hide"></div>
 <div id="side" class="ui">
+  <button class="btn" id="bMic" aria-label="Commande vocale">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <button class="btn" id="bFav" aria-label="Mes lieux">
+    <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg>
+  </button>
   <button class="btn" id="bMe" aria-label="Me recentrer">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
   </button>
@@ -83,8 +99,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <div class="row hide" id="crow">
     <button class="go h" id="bGo">GO</button>
     <button class="sec h" id="bDemo">Démo</button>
+    <button class="sec" id="bName" aria-label="Nommer ce lieu">★</button>
     <button class="sec" id="bClr" aria-label="Effacer le point">✕</button>
   </div>
+  <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h" style="flex:none;padding:0 18px">OK</button></form>
 </div>
 
 <div id="instr" class="ui hide">
@@ -291,8 +309,8 @@ map.on("click",e=>{
 
 function setDest(ll,name){
   dest=ll;destName=name;wpM.setLngLat(ll).addTo(map);
-  $("res").classList.add("hide");
-  route(true);
+  $("res").classList.add("hide");$("nb").classList.add("hide");
+  return route(true);
 }
 
 async function route(fit){
@@ -397,6 +415,7 @@ function stopSim(){if(sim){clearInterval(sim);sim=null}}
 
 // ---------- Recherche ----------
 let qt;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();clearTimeout(qt);const v=$("q").value.trim();if(v){$("q").value="";$("q").blur();command(v)}}});
 $("q").addEventListener("input",()=>{
   clearTimeout(qt);const v=$("q").value.trim();
   if(v.length<3){$("res").classList.add("hide");return}
@@ -419,7 +438,123 @@ async function search(v){
   }catch(e){toast("Recherche indisponible")}
 }
 
+// ---------- Lieux enregistrés ----------
+let favs=[];try{favs=JSON.parse(localStorage.getItem("blip-favs")||"[]")}catch(e){}
+let favMs=[];
+const norm=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();
+function saveFavs(){try{localStorage.setItem("blip-favs",JSON.stringify(favs))}catch(e){}drawFavs()}
+function drawFavs(){
+  favMs.forEach(m=>m.remove());
+  favMs=favs.map(f=>{const el=document.createElement("div");el.className="fav";
+    const i=document.createElement("i");i.textContent="★";const b=document.createElement("b");b.textContent=f.name;el.append(i,b);
+    return new maplibregl.Marker({element:el,anchor:"top",offset:[0,-11]}).setLngLat(f.ll).addTo(map)});
+}
+drawFavs();
+function addFav(name,ll){
+  name=name.trim();if(!name||!ll)return;
+  favs=favs.filter(f=>norm(f.name)!==norm(name));favs.push({name,ll:[+ll[0].toFixed(6),+ll[1].toFixed(6)]});saveFavs();
+  toast("Lieu enregistré : "+name);speak(name+" est enregistré");
+}
+function findFav(q){
+  const core=x=>norm(x).replace(/^chez /,"");
+  let c=core(q);if(["moi","maison","la maison","mon domicile"].includes(c))c="moi";
+  return favs.find(f=>{const n=core(f.name);const m=["maison","la maison"].includes(n)?"moi":n;return m===c})
+    ||(c.length>=3?favs.find(f=>{const n=core(f.name);return n.length>=3&&(c.includes(n)||n.includes(c))}):null);
+}
+function showFavs(){
+  const box=$("res");box.innerHTML="";
+  if(!favs.length){const b=document.createElement("button");b.textContent="Aucun lieu enregistré : pose un point puis ★";box.append(b)}
+  favs.forEach((f,k)=>{
+    const row=document.createElement("div");row.className="fr";
+    const b=document.createElement("button"),n=document.createElement("b");n.textContent="★ "+f.name;b.append(n);b.style.flex="1";
+    b.onclick=()=>{if(!pos)return toast("Place d'abord ta position");setDest(f.ll,f.name)};
+    const x=document.createElement("button");x.className="x";x.textContent="✕";x.setAttribute("aria-label","Supprimer "+f.name);
+    x.onclick=()=>{favs.splice(k,1);saveFavs();showFavs()};
+    row.append(b,x);box.append(row);
+  });
+  box.classList.toggle("hide");
+}
+
+// ---------- Commandes (voix ou texte) ----------
+function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}}
+const CATS=[
+  {w:["banque","banques","distributeur","dab","retirer","liquide"],q:'["amenity"~"^(bank|atm)$"]',n:"banque"},
+  {w:["essence","station","carburant","gasoil","diesel","plein","station service"],q:'["amenity"="fuel"]',n:"station-service"},
+  {w:["pharmacie"],q:'["amenity"="pharmacy"]',n:"pharmacie"},
+  {w:["boulangerie","pain"],q:'["shop"="bakery"]',n:"boulangerie"},
+  {w:["supermarche","courses","epicerie","superette"],q:'["shop"~"^(supermarket|convenience)$"]',n:"magasin"},
+  {w:["restaurant","resto","manger"],q:'["amenity"~"^(restaurant|fast_food)$"]',n:"restaurant"},
+  {w:["hopital","urgences"],q:'["amenity"="hospital"]',n:"hôpital"},
+  {w:["police","gendarmerie","commissariat"],q:'["amenity"="police"]',n:"police"},
+  {w:["parking"],q:'["amenity"="parking"]',n:"parking"},
+  {w:["cafe"],q:'["amenity"="cafe"]',n:"café"},
+  {w:["bar"],q:'["amenity"~"^(bar|pub)$"]',n:"bar"},
+  {w:["poste"],q:'["amenity"="post_office"]',n:"bureau de poste"},
+  {w:["medecin","docteur"],q:'["amenity"="doctors"]',n:"médecin"},
+  {w:["tabac"],q:'["shop"="tobacco"]',n:"tabac"}
+];
+const FILL=new Set("ok bon alors dis hey mets met mettre moi nous un une le la les l point points pour vers a au aux place pose ajoute trouve trouver cherche emmene amene guide conduis va aller je veux voudrais on direction destination itineraire jusqu lance go de du des s il te plait stp svp".split(" "));
+async function nearest(cat){
+  for(const r of [3000,15000,50000]){
+    const ql=`[out:json][timeout:20];nwr${cat.q}(around:${r},${pos[1]},${pos[0]});out center 40;`;
+    const j=await (await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(ql),headers:{"Content-Type":"application/x-www-form-urlencoded"}})).json();
+    let best=null;
+    for(const e of j.elements||[]){const ll=e.lon!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null;if(!ll)continue;
+      const d=dist(pos,ll);if(!best||d<best.d)best={ll,d,name:e.tags?.name||e.tags?.brand||cat.n}}
+    if(best)return best;
+  }
+  return null;
+}
+async function command(raw){
+  const s=norm(raw);
+  if(!pos){toast("Place d'abord ta position (GPS ou touche la carte)");speak("Je ne connais pas encore ta position");return}
+  const go=/\b(emmene|amene|guide|conduis|lance|demarre)\b/.test(s);
+  // enregistrer : "enregistre ce point comme chez Mathéo"
+  const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
+  if(sv){const ll=dest||pos;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return}
+  let w=s.split(" ");while(w.length>1&&FILL.has(w[0]))w.shift();
+  const q=w.join(" ");
+  let done=null;
+  const f=findFav(q);
+  if(f){done=await setDest(f.ll,f.name);speak("Point placé : "+f.name)}
+  else{
+    const near=/\b(plus proche|proche|pres|autour|a cote)\b/.test(q);
+    const cat=CATS.find(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")));
+    if(cat&&(near||q.split(" ").length<=3)){
+      card("Recherche…",cat.n+" la plus proche",false);
+      try{const b=await nearest(cat);
+        if(!b){card("Rien trouvé","Aucun(e) "+cat.n+" dans un rayon de 50 km.",false);speak("Je n'ai rien trouvé");return}
+        done=await setDest(b.ll,b.name);speak("Point placé : "+b.name+", à "+fmtD(b.d).replace(",",".").replace("km","kilomètres").replace(" m"," mètres"));
+      }catch(e){card("Recherche impossible","Le service des lieux ne répond pas, réessaie.",false);return}
+    }else{
+      card("Recherche…",q,false);
+      try{
+        const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
+        const j=await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q))).json();
+        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);speak("Je n'ai pas trouvé");return}
+        const nm=j[0].name||String(j[0].display_name).split(", ")[0];
+        done=await setDest([+j[0].lon,+j[0].lat],nm);speak("Point placé : "+nm);
+      }catch(e){toast("Recherche indisponible");return}
+    }
+  }
+  if(go&&R)startNav();
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(){
+  if(!SR){toast("Vocal indisponible ici : touche la recherche et utilise le micro du clavier");$("q").focus();return}
+  const r=new SR();r.lang="fr-FR";r.interimResults=false;r.maxAlternatives=1;
+  $("bMic").classList.add("on");toast("J'écoute…");
+  r.onresult=e=>{const t=e.results[0][0].transcript;toast("« "+t+" »");command(t)};
+  r.onerror=e=>toast(e.error==="not-allowed"||e.error==="service-not-allowed"?"Micro refusé : autorise-le, ou utilise le micro du clavier":"Je n'ai pas compris, réessaie");
+  r.onend=()=>$("bMic").classList.remove("on");
+  try{r.start()}catch(e){$("bMic").classList.remove("on")}
+}
+
 // ---------- Boutons ----------
+$("bMic").onclick=listen;
+$("bFav").onclick=showFavs;
+$("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
+$("nb").addEventListener("submit",e=>{e.preventDefault();const v=$("nbi").value.trim();if(!v||!dest)return;addFav(v,dest);destName=v;$("ct").textContent=v;$("nb").classList.add("hide");$("nbi").blur()});
 $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
 $("bDemo").onclick=()=>{startNav();startSim()};
 $("bClr").onclick=clearDest;
