@@ -5,16 +5,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Blip — Mentions légales, conditions et confidentialité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#12082a;color:#ecebf5;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:30px;margin:0 0 4px;background:linear-gradient(90deg,#ff2bd6,#22f2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-h2{margin:36px 0 8px;font-size:21px;color:#fff;border-bottom:1px solid #ffffff22;padding-bottom:6px}
-h3{margin:20px 0 4px;font-size:16px;color:#22f2ff}
-nav a,a{color:#ff8be8}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#120a26;color:rgba(255,255,255,.86);font:400 16px/1.65 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:24px 24px 72px}
+@media (min-width:720px){main{padding:48px 48px 96px;box-sizing:content-box}}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:600;color:#fff;text-transform:none;letter-spacing:normal}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}
+h2{font-size:21px;line-height:1.3;margin:40px 0 12px;padding-top:24px;border-top:1px solid rgba(255,255,255,.08)}
+h3{font-size:17px;line-height:1.35;margin:24px 0 4px}
+p{margin:0 0 14px}
+b{font-weight:600;color:#fff}
+a{color:#ff3fb4;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible{outline:2px solid #ff3fb4;outline-offset:3px;border-radius:2px}
+nav{margin:20px 0 0;font-size:15px;line-height:1.8;color:rgba(255,255,255,.62)}
 .todo{background:#ffc83d33;color:#ffc83d;padding:0 4px;border-radius:4px}
-.muted{color:#a9a4c2;font-size:14px}
-table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #ffffff22;padding:6px 8px;text-align:left;vertical-align:top}
+.muted{color:rgba(255,255,255,.62);font-size:14px;margin:0}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:16px 0 8px}
+.table-wrap:focus-visible{outline:2px solid #ff3fb4;outline-offset:2px}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border:0;border-bottom:1px solid rgba(255,255,255,.08)}
+th{font-size:13px;font-weight:600;color:rgba(255,255,255,.62)}
 </style>
 </head>
 <body><main>
@@ -60,6 +76,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid 
 
 <h2 id="confidentialite">4. Politique de confidentialité</h2>
 <p>Responsable du traitement : l'éditeur (voir mentions légales). Blip n'affiche pas de publicité et ne vend aucune donnée.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Données collectées">
 <table>
 <tr><th>Donnée</th><th>Pourquoi</th><th>Durée</th></tr>
 <tr><td>Position GPS</td><td>Te guider. Elle reste sur ton téléphone, sauf dans les cas ci-dessous.</td><td>Non conservée par Blip</td></tr>
@@ -70,6 +87,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid 
 <tr><td>Abonnement (identifiant client Stripe, date de fin)</td><td>Gérer le Premium</td><td>Durée de l'abonnement, puis obligations comptables</td></tr>
 <tr><td>Voix (Lucia Premium uniquement)</td><td>Comprendre et répondre à tes demandes</td><td>Traitée par ElevenLabs le temps de la conversation <span class="todo">[vérifier la rétention dans le compte ElevenLabs]</span></td></tr>
 </table>
+</div>
 <h3>Services tiers qui reçoivent des données</h3>
 <p>Supabase (comptes et données), Stripe (paiement), ElevenLabs (voix de Lucia, Premium), TomTom via notre serveur (trafic), et les services cartographiques ouverts OpenFreeMap, Photon, Nominatim, OSRM et Overpass, qui reçoivent les coordonnées ou les recherches nécessaires au calcul (sans ton identité). Certains de ces prestataires peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD (clauses contractuelles types).</p>
 <h3>Stockage sur ton téléphone</h3>

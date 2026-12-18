@@ -449,6 +449,160 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
 .plans button.best{border:2px solid #ffc83d;background:linear-gradient(180deg,rgba(255,200,61,.18),transparent)}
 #pay .fine{font-size:11px;color:var(--mute);text-align:center;margin-top:10px}#pay .fine a{color:inherit}
 #payX{position:absolute;right:14px;top:12px;font-size:13px;color:var(--mute)}
+
+/* ===================== Menus v4 =====================
+   Calme et net : surfaces pleines, une seule couleur d'accent
+   pour l'action principale, icônes au trait, titres en minuscules.
+   Le néon reste sur la carte. */
+:root{--sf:#17112a;--sf2:rgba(255,255,255,.055);--sf3:rgba(255,255,255,.1);--sep:rgba(255,255,255,.07);--tx2:rgba(255,255,255,.64);--tx3:rgba(255,255,255,.44)}
+#set,#hub,#auth,#repSheet,#pickSheet,#planSheet,#tripSheet,#pay>div,#onb>div,#joinSh>div,#cvBar{
+  background:var(--sf);backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.075);
+  box-shadow:0 30px 60px -20px rgba(0,0,0,.75),0 2px 12px rgba(0,0,0,.35)}
+#set.glass::after,#hub.glass::after,#auth.glass::after,#repSheet.glass::after,#pickSheet.glass::after,#planSheet.glass::after,#tripSheet.glass::after,#pay .glass::after,#onb .glass::after,#joinSh .glass::after,#cvBar.glass::after{display:none}
+
+/* Géométrie : tout monte du bas, au-dessus du rail */
+#set,#hub{left:8px;right:8px;top:calc(env(safe-area-inset-top) + 74px);bottom:calc(env(safe-area-inset-bottom) + 8px);border-radius:26px;padding:8px 14px 12px;z-index:12}
+body.nav #set,body.nav #hub{top:calc(env(safe-area-inset-top) + 112px)}
+#auth{left:8px;right:8px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);border-radius:26px;padding:8px 18px 18px;z-index:12;max-height:calc(100% - 90px);overflow:auto}
+#repSheet,#pickSheet,#planSheet,#tripSheet{left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);border-radius:26px;padding:8px 14px 14px}
+#set::before,#hub::before,#auth::before,#repSheet::before,#tripSheet::before,#pickSheet::before,#planSheet::before{content:"";display:block;flex:none;width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 6px}
+@media (min-width:640px){#set,#hub,#auth,#repSheet,#pickSheet,#planSheet,#tripSheet{left:12px;right:auto;width:420px}}
+@keyframes shIn{from{transform:translateY(18px);opacity:0}}
+#set:not(.hide),#hub:not(.hide),#auth:not(.hide),#repSheet:not(.hide),#pickSheet:not(.hide),#planSheet:not(.hide),#tripSheet:not(.hide),#pay:not(.hide)>div,#onb:not(.hide)>div,#joinSh:not(.hide)>div{animation:shIn .28s cubic-bezier(.2,.8,.2,1)}
+#toast{z-index:40}
+
+/* En-têtes : retour, titre, fermer */
+#set h3,#hub h3,.rs-h,.shd{display:flex;align-items:center;gap:6px;min-height:44px;margin:0 -4px 4px;font:600 19px/1.2 var(--fd);letter-spacing:-.012em;text-transform:none}
+#setTitle,#hubTitle,.rs-h b,.shd h3{flex:1;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 19px/1.2 var(--fd);letter-spacing:-.012em;text-transform:none;margin:0}
+.icb{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--tx2);background:var(--sf2)!important;margin:0!important;padding:0!important;font-size:0!important;transition:background .15s,color .15s}
+.icb svg{width:17px;height:17px}
+.icb.bk{background:none!important;width:30px;margin-right:-6px!important;color:#fff}.icb.bk svg{width:22px;height:22px}
+.icb:active{background:var(--sf3)!important;color:#fff}
+#payX{position:absolute;right:14px;top:14px}
+
+/* Libellés de section */
+.sh,.hsec{font:600 13px/1.35 var(--fb);color:var(--tx3);text-transform:none;letter-spacing:0;margin:20px 6px 8px}
+#setBody>.sh:first-child,#hubBody>.hsec:first-child{margin-top:6px}
+.sl{color:var(--tx3);font-size:13px;padding:12px 6px 8px}
+p.hint{color:var(--tx2);font-size:13.5px;line-height:1.45;margin:0 4px 12px}p.hint.c{text-align:center;font-size:12px;color:var(--tx3);margin-top:-2px}
+
+/* Listes groupées */
+#setBody{margin-top:2px}
+.sg{background:var(--sf2);border:0;border-radius:18px;box-shadow:none;margin-bottom:10px}
+.sr{min-height:56px;padding:11px 14px;gap:14px}
+.sr+.sr{border-top:0;box-shadow:inset 0 1px 0 var(--sep)}
+#setBody:not(.sub) .sr+.sr{box-shadow:none;background:linear-gradient(var(--sep),var(--sep)) 50px 0/100% 1px no-repeat}
+button.sr{transition:background .15s}button.sr:active{background-color:var(--sf3)}
+.si{width:22px;height:22px;border-radius:0;background:none!important;box-shadow:none;color:rgba(255,255,255,.8)}
+.si svg{width:22px;height:22px}
+#setBody.sub .si{display:none}
+.sr .tx b{font:600 15px/1.3 var(--fb)}
+.sr .tx span{font-size:12.5px;line-height:1.4;color:var(--tx2);margin-top:2px}
+.sr .val{font-size:14px;color:var(--tx2)}
+.sr .chev{display:grid;place-items:center;width:10px;color:var(--tx3);margin-left:2px}.sr .chev svg{width:7px;height:12px}
+.sw{width:46px;height:28px;border-radius:14px;background:rgba(255,255,255,.16);box-shadow:none}
+.sw::after{top:2px;left:2px;width:24px;height:24px;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.sw.on{background:var(--acc)}.sw.on::after{transform:translateX(18px)}
+.seg{background:rgba(255,255,255,.06)!important;box-shadow:none!important;border-radius:12px;padding:3px;gap:2px}
+.seg button{height:34px;border-radius:9px;color:var(--tx2);font:600 14px var(--fb);transition:background .15s,color .15s}
+.seg button.on{background:rgba(255,255,255,.16)!important;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35)!important}
+
+/* Boutons : un seul accent */
+.hbtn,#auth .sec2,.pp-b a,.pp-b button,#stillQ button{background:var(--sf3);border:0;box-shadow:none;border-radius:12px;color:#fff;font:600 14px var(--fb)}
+.hbtn{height:42px;padding:0 16px}
+.hbtn.p,#auth .pri,#pickGo,#planGo,#cvBar button:not(.x){background:var(--acc);box-shadow:none;border:0;color:#fff;font-family:var(--fb);font-weight:700;letter-spacing:0;text-transform:none}
+#pickGo::before,#planGo::before{display:none}
+#pickGo,#planGo{font-size:16px!important;border-radius:14px}
+.hbtn.big{width:100%;height:50px;font-size:16px;border-radius:14px}
+.hbtn.wide{flex:1 1 100%}
+.hbtn.quiet{background:none;color:var(--tx2);padding:0 6px}
+.hbtn:active,#auth .row button:active{opacity:.8}
+.lnk{background:none;color:var(--tx2);font:600 13.5px var(--fb);padding:8px 6px;text-decoration:none}
+.lnk.dng{color:#ff7a93;display:block;margin:14px auto 0;font-size:13px}
+.lnks{display:flex;justify-content:center;gap:14px;margin-top:6px}
+
+/* Champs */
+#auth input,.hin input,.pl-r select,.pl-r input{height:46px;background:rgba(255,255,255,.06);border:1px solid transparent;box-shadow:none;border-radius:13px;font:500 16px var(--fb);color:#fff}
+#auth input::placeholder,.hin input::placeholder{color:var(--tx3)}
+#auth input:focus,.hin input:focus,.pl-r select:focus,.pl-r input:focus{outline:none;border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:none}
+.hin{gap:8px}.hin .hbtn{height:46px}
+
+/* Compte */
+#auth p{color:var(--tx2);font-size:14px;line-height:1.45;margin:0 4px 14px}
+#auth .row button{height:48px;border-radius:13px}
+#amsg{color:var(--tx2);margin:10px 4px 0;font-size:13px}
+
+/* Amis / convoi */
+.hrow{background:var(--sf2);border:0;box-shadow:none;border-radius:16px;padding:10px 12px;gap:12px}
+.hrow .av,.cva{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 15px var(--fd);font-style:normal;color:#fff;background:color-mix(in srgb,var(--acc) 26%,#2a2140);box-shadow:none}
+.hrow .tx b{font-weight:600}.hrow .tx span{color:var(--tx2)}
+.hrow .dot{box-shadow:none}
+.mecard{margin:4px 0 2px}
+.cvhead{margin:0 4px 10px}.cvhead b{display:block;font:600 16px/1.3 var(--fb)}.cvhead span{display:block;font-size:13px;color:var(--tx2);margin-top:2px}
+.cvcode{font:600 30px/1 var(--fd);letter-spacing:.24em;text-indent:.24em;text-align:center;padding:16px 10px;border-radius:16px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.2);color:#fff;margin:0 0 6px}
+.cvrow{gap:12px;padding:9px 4px;border-bottom:0;box-shadow:inset 0 -1px 0 var(--sep);font-size:15px}
+.cvrow .cva{width:30px;height:30px;font-size:13px}
+.cvrow b{font-weight:600;display:flex;align-items:center;gap:8px;min-width:0}
+.cvrow b em{font:600 11px/1 var(--fb);font-style:normal;color:var(--tx2);padding:4px 7px;border-radius:99px;background:var(--sf3)}
+.cvrow small{color:var(--tx2);font-size:12.5px;white-space:nowrap}
+.cvcap{display:block;color:var(--tx3);font-size:12.5px;margin:10px 4px 0}
+.cvbtns{gap:8px;margin-top:14px}.cvbtns .hbtn{flex:1 1 40%}
+.meetmk{width:34px;height:34px;color:#1a0f2e;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 16px #ffc83d}.meetmk svg{width:18px;height:18px}
+.kinds{gap:6px}.kinds button{background:var(--sf2)!important;border:0;box-shadow:none!important;color:var(--tx2);border-radius:99px;font-weight:600}
+.kinds button.on{background:#fff!important;color:#17112a}
+#hubCompose{border-top:1px solid var(--sep);padding-top:10px}
+#hubCompose label{color:var(--tx2)}
+.bub.bme{background:var(--acc);box-shadow:none}
+.bub.bthem{background:var(--sf3);border:0}
+.bub .tag{background:rgba(0,0,0,.25);font-weight:600}
+
+/* Signaler */
+#repGrid{gap:4px}
+.rk{background:none!important;border:0;box-shadow:none!important;padding:10px 2px 8px;border-radius:16px;font:600 12.5px/1.25 var(--fb);color:rgba(255,255,255,.88);gap:8px;text-align:center}
+.rk:active{background:var(--sf2)!important;transform:none}
+.rk i{width:50px;height:50px;box-shadow:none}.rk svg{width:24px;height:24px}
+.rk small{display:block;font-size:11px;font-weight:500;color:var(--tx3);margin-top:1px}
+.rs-n{font-size:12.5px;line-height:1.45;color:var(--tx3);margin:8px 4px 2px}
+.prow,#pickList label{border-bottom:0;box-shadow:inset 0 -1px 0 var(--sep)}
+#tsSum{color:rgba(255,255,255,.9)}.tsi{border-top:0;box-shadow:inset 0 1px 0 var(--sep)}
+
+/* Fenêtres : accueil, invitation, Premium */
+#pay,#onb,#joinSh{place-items:end center;padding:0;background:rgba(6,3,14,.5);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#pay>div,#onb>div,#joinSh>div{width:min(440px,calc(100% - 16px));margin:0 8px calc(env(safe-area-inset-bottom) + 8px);border-radius:28px;padding:24px 20px 18px;text-align:left;max-height:calc(100% - 24px);overflow:auto}
+#pay h2,#onb h2,#joinSh h2{font:600 25px/1.15 var(--fd);letter-spacing:-.02em;text-transform:none;background:none;color:#fff;-webkit-text-fill-color:#fff;margin:0 0 6px}
+.eyebrow{display:block;font:700 12px/1 var(--fb);color:var(--acc);margin:2px 0 10px}
+#onb .lg{width:52px;height:52px;border-radius:14px;display:block;margin:0 0 16px}
+#onb .lead,#joinSh p,#pay .why{color:var(--tx2);font-size:14.5px;line-height:1.45;margin:0 0 18px}
+#onb ul,#pay ul{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:16px;text-align:left}
+#onb li,#pay li{display:flex;gap:14px;align-items:flex-start;padding:0;border:0;font-size:14px;line-height:1.4;color:var(--tx2)}
+#onb li b,#pay li b{display:block;color:#fff;font:600 15px/1.3 var(--fb);margin-bottom:2px}
+#pay li small{display:block;color:var(--tx2);font-size:13px;line-height:1.4}
+#onb li i,#pay li i,#joinSh .tile{width:38px;height:38px;flex:none;border-radius:11px;display:grid;place-items:center;background:var(--sf2);color:rgba(255,255,255,.88);font-style:normal}
+#onb li i svg,#pay li i svg{width:20px;height:20px}
+#onb .fine{text-align:center;font-size:12.5px;color:var(--tx3);margin:12px 0 0}
+#joinSh .tile{width:48px;height:48px;border-radius:14px;margin:0 0 16px}#joinSh .tile svg{width:26px;height:26px}
+#joinSh .cvcode{margin:0 0 14px}#joinSh .hin{margin-bottom:4px}
+.plans{gap:10px}
+.plans button{position:relative;text-align:left;padding:14px 14px 13px;border-radius:18px;background:var(--sf2);border:1.5px solid transparent;transition:transform .12s}
+.plans button:active{transform:scale(.98)}
+.plans button b{display:block;font:600 22px/1.1 var(--fd);letter-spacing:-.01em}
+.plans button span{display:block;font-size:12.5px;color:var(--tx2);margin-top:4px}
+.plans button.best{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.plans em{position:absolute;top:12px;right:12px;font:700 11px/1 var(--fb);font-style:normal;color:var(--acc)}
+#pay .fine{color:var(--tx3);font-size:12px;line-height:1.45;margin-top:14px}
+
+/* Barre convoi : discrète, et jamais par-dessus la recherche */
+#cvBar{border-radius:16px;padding:8px 8px 8px 14px}
+#cvBar i{width:8px;height:8px;background:var(--acc);box-shadow:none}
+#cvBar span{font-weight:600;color:rgba(255,255,255,.9)}
+#cvBar button{height:32px;border-radius:10px;font-weight:700}
+#cvBar button.x{background:var(--sf3);border:0}
+#res:not(.hide)~#cvBar{display:none!important}
+.mk.police i{background:#8b5cf6;color:#8b5cf6;animation:none}
+.cvbtns .hbtn.wide{flex-basis:100%}.cvbtns .hbtn{height:auto;min-height:42px;padding:9px 12px;line-height:1.25}
+.hin input::placeholder{text-transform:none}
+#auth .shd h3{text-transform:none;margin:0}
+body:has(#hub:not(.hide)) #toast,body:has(#set:not(.hide)) #toast,body:has(#auth:not(.hide)) #toast{top:calc(env(safe-area-inset-top) + 14px)}
 </style>
 </head>
 <body>
@@ -496,30 +650,30 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
 </div>
 
 <div id="repSheet" class="ui glass hide">
-  <div class="rs-h"><b class="h">Signaler</b><button id="repX" aria-label="Fermer">✕</button></div>
+  <div class="rs-h"><b class="h">Signaler</b><button id="repX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div id="repGrid"></div>
-  <p class="rs-n">Visible par tous les utilisateurs de Blip pendant un moment. La police, elle, ne va qu'à tes amis.</p>
+  <p class="rs-n">Visible par tous les conducteurs Blip pendant un moment. « Prudence » ne part qu'à tes amis.</p>
 </div>
 <div id="pickSheet" class="ui glass hide">
-  <div class="rs-h"><b class="h" id="pickT">Partager mon trajet</b><button id="pickX" aria-label="Fermer">✕</button></div>
+  <div class="rs-h"><b class="h" id="pickT">Partager mon trajet</b><button id="pickX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div id="pickList"></div>
   <button class="go h" id="pickGo" style="width:100%;margin-top:10px;height:48px;font-size:18px">Partager</button>
 </div>
 <div id="planSheet" class="ui glass hide">
-  <div class="rs-h"><b class="h">Planifier</b><button id="planX" aria-label="Fermer">✕</button></div>
+  <div class="rs-h"><b class="h">Planifier</b><button id="planX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="seg" id="planMode"><button data-m="depart" class="on">Partir à</button><button data-m="arrive">Arriver à</button></div>
   <div class="pl-r"><select id="planDay"><option value="0">Aujourd'hui</option><option value="1">Demain</option><option value="2">Après-demain</option></select><input id="planTime" type="time" value="08:00"></div>
   <button class="go h" id="planGo" style="width:100%;height:48px;font-size:18px">Calculer avec le trafic prévu</button>
   <div id="planRes" class="hide"><p id="planTxt"></p><div class="pp-b"><button id="planCal">Ajouter au calendrier</button><button id="planRem">Me le rappeler</button></div></div>
 </div>
 <div id="tripSheet" class="ui glass hide">
-  <div class="rs-h"><b class="h" id="tsT">Détails du trajet</b><button id="tsX" aria-label="Fermer">✕</button></div>
+  <div class="rs-h"><b class="h" id="tsT">Détails du trajet</b><button id="tsX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div id="tsSum"></div>
   <div id="tsList"></div>
 </div>
 <div id="stillQ" class="ui glass hide"><span id="stillT">Toujours là ?</span><button id="stillY">Oui</button><button id="stillN">Non</button></div>
 <form id="auth" class="ui glass hide" autocomplete="on">
-  <h3 id="atitle">Mon compte</h3>
+  <div class="shd"><h3 id="atitle">Mon compte</h3><button id="aX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <p id="asub">Connecte-toi pour retrouver tes lieux sur tous tes appareils.</p>
   <div id="aform">
     <input id="aemail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email" required>
@@ -530,41 +684,42 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
     <p id="aplab" style="margin:10px 0 6px">Ton pseudo (tes potes t'ajoutent avec) :</p>
     <div class="row" style="margin:0 0 8px"><input id="apin" placeholder="ex : nico02" maxlength="20" autocomplete="off" style="margin:0;flex:1"><button class="pri" id="apok" type="button" style="flex:none;width:70px">OK</button></div>
   </div>
-  <div class="row hide" id="aout"><button class="sec2" id="aLogout" type="button">Se déconnecter</button><button class="sec2" id="aClose" type="button">Fermer</button></div>
-  <button id="aDel" class="hide" type="button" style="margin-top:10px;font-size:12px;color:#ff6b8a;background:none;text-decoration:underline">Supprimer mon compte et mes données</button>
+  <div class="row hide" id="aout"><button class="sec2" id="aLogout" type="button">Se déconnecter</button><button class="sec2 hide" id="aClose" type="button">Fermer</button></div>
+  <button id="aDel" class="lnk dng hide" type="button">Supprimer mon compte et mes données</button>
   <div id="amsg"></div>
 </form>
 <div id="onb" class="hide"><div class="glass">
-  <img src="icon-180.png" alt="" style="width:64px;height:64px;border-radius:16px;box-shadow:0 0 30px #ff2bd666">
+  <img class="lg" src="icon-180.png" alt="">
   <h2>Bienvenue sur Blip</h2>
+  <p class="lead">Trois choses à savoir, et c'est parti.</p>
   <ul>
-    <li><i>🔎</i><span><b>Dis où tu vas</b> : tape une adresse ou appuie sur le micro.</span></li>
-    <li><i>⚠️</i><span><b>Vois et signale</b> accidents, bouchons, travaux, en direct.</span></li>
-    <li><i>🚗</i><span><b>Roule en convoi</b> : invite tes potes, voyez-vous tous sur la carte, personne ne se perd.</span></li>
+    <li><i data-ic="search"></i><span><b>Dis où tu vas</b>Tape une adresse ou appuie sur le micro.</span></li>
+    <li><i data-ic="alert"></i><span><b>Vois et signale</b>Accidents, bouchons, travaux, en direct.</span></li>
+    <li><i data-ic="car"></i><span><b>Roule en convoi</b>Invite tes potes : vous vous voyez tous sur la carte, personne ne se perd.</span></li>
   </ul>
-  <button class="hbtn p" id="onbGo" type="button">C'est parti</button>
+  <button class="hbtn p big" id="onbGo" type="button">C'est parti</button>
   <p class="fine">Version de test : dis-nous ce qui cloche !</p>
 </div></div>
 <div id="joinSh" class="hide"><div class="glass">
-  <div style="font-size:40px">🚗🚙🏍️</div><h2>On t'attend !</h2><p>Tu es invité dans un convoi Blip : tu verras les voitures du groupe en direct.</p>
+  <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p>Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte.</p>
   <div class="cvcode" id="joinCode">------</div>
   <form class="hin" id="joinForm"><input id="joinPseudo" placeholder="Ton pseudo (ex : max02)" maxlength="20" autocomplete="nickname"><button class="hbtn p" type="submit">Rejoindre</button></form>
-  <button class="lnk" id="joinAcc" type="button">J'ai déjà un compte</button><br><button class="lnk" id="joinNo" type="button">Pas maintenant</button>
+  <div class="lnks"><button class="lnk" id="joinAcc" type="button">J'ai déjà un compte</button><button class="lnk" id="joinNo" type="button">Pas maintenant</button></div>
 </div></div>
 <div id="pay" class="hide"><div class="glass" style="position:relative">
-  <button id="payX" type="button">Plus tard</button>
-  <h2>Blip Premium</h2><p class="why" id="payWhy">Roule mieux, à plusieurs.</p>
+  <button id="payX" class="icb" type="button" aria-label="Plus tard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  <small class="eyebrow">Blip Premium</small><h2>Roule à plusieurs, sans limite</h2><p class="why" id="payWhy">Le GPS reste gratuit. Premium, c'est pour les grandes sorties.</p>
   <ul>
-    <li><i>🚗</i><div><b>Convois jusqu'à 20 voitures</b><small>Gratuit : 3 voitures. Sorties, mariages, balades moto…</small></div></li>
-    <li><i>🎙️</i><div><b>Lucia, ta copilote IA</b><small>Parle-lui normalement : itinéraire, essence la moins chère, messages</small></div></li>
-    <li><i>⛽</i><div><b>Tout le reste reste gratuit</b><small>GPS, signalements, amis : pas de pub, pas de revente de données</small></div></li>
+    <li><i data-ic="car"></i><div><b>Convois jusqu'à 20 voitures</b><small>Gratuit : 3 voitures. Sorties, mariages, balades moto…</small></div></li>
+    <li><i data-ic="mic"></i><div><b>Lucia, ta copilote</b><small>Parle-lui normalement : itinéraire, essence la moins chère, messages</small></div></li>
+    <li><i data-ic="check"></i><div><b>Tout le reste reste gratuit</b><small>GPS, signalements, amis : pas de pub, pas de revente de données</small></div></li>
   </ul>
-  <div class="plans"><button id="payM" type="button"><b>4,99 €</b><span>par mois</span></button><button id="payY" class="best" type="button"><b>39 €</b><span>par an · 3,25 €/mois</span></button></div>
+  <div class="plans"><button id="payM" type="button"><b>4,99 €</b><span>par mois</span></button><button id="payY" class="best" type="button"><em>−35 %</em><b>39 €</b><span>par an · 3,25 €/mois</span></button></div>
   <p class="fine">Sans engagement, résiliable à tout moment. Paiement sécurisé par Stripe. <a href="legal.html#cgv" target="_blank" rel="noopener">Conditions</a></p>
 </div></div>
 <div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
 <div id="hub" class="ui glass hide">
-  <h3><span id="hubTitle">Amis</span><button id="hubBack" class="hide" type="button">‹ Retour</button><button id="hubClose" type="button">Fermer</button></h3>
+  <h3><button id="hubBack" class="icb bk hide" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><span id="hubTitle">Amis</span><button id="hubClose" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></h3>
   <div id="hubBody"></div>
   <div id="hubCompose" class="hide">
     <div class="kinds" id="kinds"><button data-k="text" class="on" type="button">Message</button><button data-k="police" type="button">Prudence</button><button data-k="danger" type="button">Danger</button><button data-k="info" type="button">Info</button></div>
@@ -573,7 +728,7 @@ body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
   </div>
 </div>
 <div id="set" class="ui glass hide">
-  <h3><span id="setTitle">Paramètres</span><button id="setBack" class="hide" type="button">‹ Retour</button><button id="setClose" type="button">Fermer</button></h3>
+  <h3><button id="setBack" class="icb bk hide" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><span id="setTitle">Paramètres</span><button id="setClose" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></h3>
   <div id="setBody"></div>
 </div>
 <div id="instr" class="ui glass hide">
@@ -1909,7 +2064,8 @@ function authView(){
   $("asub").textContent=on&&user.is_anonymous?"Mode invité : tu peux rouler en convoi. Crée un compte pour garder tes lieux, tes amis et signaler.":on?(user.email+" · "+favs.length+" lieu(x) en ligne"):"Connecte-toi pour retrouver tes lieux sur tous tes appareils.";
 }
 $("bAcc").onclick=()=>{authView();$("amsg").textContent="";$("auth").classList.toggle("hide")};
-$("aClose").onclick=()=>$("auth").classList.add("hide");
+$("aClose").onclick=$("aX").onclick=()=>$("auth").classList.add("hide");
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;for(const [id,x] of [["pay","payX"],["repSheet","repX"],["pickSheet","pickX"],["planSheet","planX"],["tripSheet","tsX"],["set","setClose"],["hub","hubClose"],["auth","aX"]])if(!$(id).classList.contains("hide")){$(x).click();break}});
 $("auth").addEventListener("submit",async e=>{
   e.preventDefault();if(!sb)return($("amsg").textContent="Connexion au serveur impossible, réessaie.");
   $("amsg").textContent="Connexion…";
@@ -1936,7 +2092,7 @@ sbInit();
 // ---------- Hub : amis & messages ----------
 let me=null,friends=[],msgs=[],chan=null,thread=null,kind="text",msgMk={},aliases={};
 hubMe=()=>me;
-const KLAB={text:"",police:"POLICE",danger:"DANGER",info:"INFO"},KIC={text:"✉",police:"P",danger:"!",info:"i"};
+const KLAB={text:"",police:"Prudence",danger:"Danger",info:"Info"},KIC={text:"✉",police:"!",danger:"!",info:"i"};
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<1?"à l'instant":m<60?"il y a "+m+" min":m<1440?"il y a "+Math.round(m/60)+" h":"il y a "+Math.round(m/1440)+" j"};
 const nameOf=f=>f?(aliases[f.id]||f.pseudo):"Quelqu'un";
 const pseudoOf=id=>id===user?.id?(me?.pseudo||"Moi"):nameOf(friends.find(f=>f.id===id));
@@ -2102,8 +2258,8 @@ async function pubReport(kind,ll){
 function openRep(){
   const g=$("repGrid");g.innerHTML="";
   for(const k in RK){const b=el("button","rk");b.append(rkIcon(k),el("span",null,RK[k][0]));b.onclick=async()=>{closeRep();const t=await pubReport(k);toast(t)};g.append(b)}
-  const p=el("button","rk"),pi=el("i",null,"P");pi.style.background="linear-gradient(90deg,#2f5fd0 50%,#e5354f 50%)";pi.style.font="800 18px Manrope,sans-serif";
-  p.append(pi,el("span",null,"Prudence (amis)"));p.onclick=async()=>{closeRep();toast(await report("police","Prudence ici",user?"tous":""))};g.append(p);
+  const p=el("button","rk"),pi=el("i");pi.style.background="#8b5cf6";pi.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm0 2.1a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4z"/></svg>';
+  const pl=el("span",null,"Prudence");pl.append(el("small",null,"amis seulement"));p.append(pi,pl);p.onclick=async()=>{closeRep();toast(await report("police","Prudence ici",user?"tous":""))};g.append(p);
   $("repSheet").classList.remove("hide");
 }
 function closeRep(){$("repSheet").classList.add("hide")}
@@ -2282,7 +2438,7 @@ const PAY={month:"",year:""};
 let plan={premium:false,until:null};
 async function loadPlan(){if(!sb||!user){plan={premium:false};return}const {data}=await sb.rpc("my_plan");if(data)plan=data}
 function openPay(why){
-  $("payWhy").textContent=why||"Roule mieux, à plusieurs.";$("pay").classList.remove("hide");
+  $("payWhy").textContent=why||"Le GPS reste gratuit. Premium, c'est pour les grandes sorties.";$("pay").classList.remove("hide");
 }
 function buy(k){
   if(!user){$("pay").classList.add("hide");toast("Connecte-toi d'abord (bouton profil)");$("bAcc").click();return}
@@ -2381,7 +2537,7 @@ function cvOnUpdate(c){
 function cvMeet(){
   if(meetMk){meetMk.remove();meetMk=null}
   if(!CV||CV.meet_lng==null)return;
-  const e=el("div","meetmk","⚑");e.title="Point de regroupement";e.onclick=ev=>{ev.stopPropagation();setDest([CV.meet_lng,CV.meet_lat],"Regroupement")};
+  const e=el("div","meetmk");e.innerHTML=svgI("flag");e.title="Point de regroupement";e.onclick=ev=>{ev.stopPropagation();setDest([CV.meet_lng,CV.meet_lat],"Regroupement")};
   meetMk=new maplibregl.Marker({element:e}).setLngLat([CV.meet_lng,CV.meet_lat]).addTo(map);
 }
 let cvAlertUntil=0;
@@ -2466,27 +2622,28 @@ function cvShare(){
   else navigator.clipboard?.writeText(t+" "+url).then(()=>toast("Invitation copiée : colle-la dans ton groupe"),()=>toast("Code : "+CV.code));
 }
 function convoySection(){
-  const w=el("div");w.append(el("div","hsec","Convoi · roulez ensemble"));
+  const w=el("div");w.append(el("div","hsec","Convoi"));
   if(!CV){
-    w.append(el("p",null,"Créez un convoi, partagez le code : tout le monde voit les voitures du groupe en direct, est prévenu si quelqu'un décroche et peut rejoindre le point de regroupement."));
+    w.append(el("p","hint","Roulez à plusieurs : chacun voit les autres en direct, et tu es prévenu si quelqu'un décroche."));
     const f1=el("form","hin"),n=el("input");n.placeholder="Nom (ex : Sortie du dimanche)";n.maxLength=40;f1.append(n,el("button","hbtn p","Créer"));
     f1.onsubmit=e=>{e.preventDefault();cvCreate(n.value.trim())};
     const f2=el("form","hin"),c=el("input");c.placeholder="Code du convoi";c.maxLength=6;c.autocapitalize="characters";c.autocomplete="off";c.style.textTransform="uppercase";f2.append(c,el("button","hbtn","Rejoindre"));
     f2.style.marginTop="8px";f2.onsubmit=e=>{e.preventDefault();const v=c.value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(v))return toast("Code à 6 caractères");cvJoin(v)};
     w.append(f1,f2);return w;
   }
-  w.append(el("p",null,"« "+CV.name+" »"+(CV.dest_name?" → "+CV.dest_name:"")));
-  const code=el("div","cvcode",CV.code);w.append(code);
+  const ct=el("div","cvhead");ct.append(el("b",null,CV.name),el("span",null,CV.dest_name?"Vers "+CV.dest_name:"Pas encore de destination"));w.append(ct);
+  const code=el("div","cvcode",CV.code);w.append(code,el("p","hint c","Code à partager à tes potes"));
   for(const u of CV.members||[]){const r=el("div","cvrow"),p=cvPos[u];
-    r.append(el("span",null,u===CV.leader?"★":"🚗"),el("b",null,cvName(u)),
+    const nm=el("b",null,cvName(u));if(u===CV.leader)nm.append(el("em",null,"guide"));
+    r.append(el("i","cva",(cvName(u)||"?").slice(0,1).toUpperCase()),nm,
       el("small",null,cvStat(u)));r.lastChild.dataset.cvu=u;w.append(r)}
-  const cap=el("small",null,(CV.members||[]).length+" / "+CV.max_members+" voitures"+(CV.max_members<20?" · Premium : jusqu'à 20 ›":""));
+  const cap=el("small","cvcap",(CV.members||[]).length+" / "+CV.max_members+" voitures"+(CV.max_members<20?" · Premium : jusqu'à 20 ›":""));
   if(CV.max_members<20){cap.style.cursor="pointer";cap.onclick=()=>openPay("Ton convoi est limité à 3 voitures. En Premium, emmène jusqu'à 20 voitures.")}w.append(cap);
-  const bs=el("div","cvbtns"),sh=el("button","hbtn p","Inviter");sh.onclick=cvShare;bs.append(sh);
-  if(cvLead()){const m=el("button","hbtn","⚑ Regroupement");m.onclick=()=>cvSetPoint("meet");
+  const bs=el("div","cvbtns"),sh=el("button","hbtn p wide","Inviter des potes");sh.onclick=cvShare;bs.append(sh);
+  if(cvLead()){const m=el("button","hbtn","Point de regroupement");m.onclick=()=>cvSetPoint("meet");
     const d=el("button","hbtn","Envoyer ma destination");d.onclick=()=>cvSetPoint("dest");bs.append(m,d)}
   else if(CV.dest_lng!=null){const d=el("button","hbtn","Suivre la destination");d.onclick=()=>{setDest([CV.dest_lng,CV.dest_lat],CV.dest_name||"Destination du convoi");$("hub").classList.add("hide")};bs.append(d)}
-  const q=el("button","hbtn",cvLead()?"Terminer le convoi":"Quitter");q.onclick=cvLeave;bs.append(q);w.append(bs);
+  const q=el("button","hbtn quiet",cvLead()?"Terminer le convoi":"Quitter le convoi");q.onclick=cvLeave;bs.append(q);w.append(bs);
   return w;
 }
 $("cvOpen").onclick=()=>{$("hub").classList.remove("hide");renderHub()};
@@ -2613,9 +2770,9 @@ function renderHub(){
       if(await savePseudo(p))renderHub()};
     return;
   }
-  const head=el("div","hsec","Ton pseudo : "+me.pseudo);B.append(head);
-  const pts=el("p",null,"Points : …");if(!user.is_anonymous)B.append(pts);
-  sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data?"⭐ "+data.points+" points · "+data.reports+" signalements · confirmés "+data.confirmed+" fois":"⭐ 0 point : signale un incident pour en gagner"});
+  const head=el("div","hrow mecard"),hav=el("div","av",me.pseudo[0].toUpperCase()),htx=el("div","tx"),pts=el("span",null,user.is_anonymous?"Invité":"…");
+  htx.append(el("b",null,me.pseudo),pts);head.append(hav,htx);B.append(head);
+  if(!user.is_anonymous)sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data&&data.points?data.points+" point"+(data.points>1?"s":"")+" · "+data.reports+" signalement"+(data.reports>1?"s":""):"Signale un incident pour gagner tes premiers points"});
   B.append(convoySection());
   if(user.is_anonymous){B.append(el("p","hsec","Mode invité"),el("p",null,"Amis, messages et signalements demandent un compte gratuit (bouton profil)."));return}
   B.append(el("div","hsec","Ajouter un ami"));
@@ -2651,7 +2808,7 @@ function renderThread(){
   const list=msgs.filter(m=>m.sender===thread||m.recipient===thread).slice().reverse();
   if(!list.length)B.append(el("p","hsec","Dis bonjour à "+nameOf(f)+" !"));
   list.forEach(m=>{const d=el("div","bub "+(m.sender===user.id?"bme":"bthem"));if(m.kind!=="text")d.append(el("span","tag",KLAB[m.kind]));d.append(document.createTextNode(m.body));
-    const sm=el("small",null,ago(m.created_at)+(m.lng!=null?" · 📍 voir sur la carte":""));d.append(sm);
+    const sm=el("small",null,ago(m.created_at)+(m.lng!=null?" · voir sur la carte":""));d.append(sm);
     if(m.lng!=null){d.style.cursor="pointer";d.onclick=()=>{$("hub").classList.add("hide");follow=false;recBtn();map.flyTo({center:[m.lng,m.lat],zoom:16})}}
     B.append(d)});
   B.scrollTop=B.scrollHeight;
@@ -2684,9 +2841,32 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake(
 map.on("style.load",()=>{try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}addTraffic()});
 setInterval(()=>{if(cfg.mapStyle==="auto"&&autoTheme()!==theme)applyCfg()},300000);
 
-const SICON={g:["#22b8ff",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>'],m:["#2fa84f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>'],v:["#ff8a00",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>'],n:["#5a6cff",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 20l-8-4-8 4z"/></svg>'],car:["#1fa7a7",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v-4l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4"/><path d="M4 12h16v4H4zM6.5 16v2.5M17.5 16v2.5"/></svg>'],a:["#ff3fb4",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>'],f:["#2fa84f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7.5 8h4"/><path d="M14 10.5h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/></svg>'],s:["#e5354f",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 15.5 9"/><circle cx="12" cy="14" r="1.2" fill="#fff"/></svg>'],c:["#a24ee0",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>'],i:["#7d8792",'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>']};
+const IC={
+g:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+m:'<path d="M9 4.5 3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
+v:'<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+n:'<path d="M12 3.5 19.5 20 12 16.2 4.5 20z"/>',
+car:'<path d="M5 16v-4l1.8-4.6A2 2 0 0 1 8.7 6h6.6a2 2 0 0 1 1.9 1.4L19 12v4"/><path d="M4 12h16v4H4zM6.5 16v2.5M17.5 16v2.5"/>',
+a:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+f:'<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7.5 8h4"/><path d="M14 10.5h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8.5L17.5 6"/>',
+s:'<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 14l3.5-4.5"/>',
+c:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+fr:'<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5a6 6 0 0 1 12 0"/><path d="M15.5 5.4a3.2 3.2 0 0 1 0 6.2M17.6 14.2a6 6 0 0 1 3.4 5.3"/>',
+p:'<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/>',
+d:'<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6"/>',
+i:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/>',
+search:'<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+alert:'<path d="M12 4.5 21 19.5H3z"/><path d="M12 10v4M12 16.8v.1"/>',
+mic:'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/>',
+check:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/>',
+pin:'<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+flag:'<path d="M5.5 21V4.5M5.5 5h11l-2 4 2 4h-11"/>',
+share:'<path d="M12 15V4M8 7.5 12 3.5l4 4"/><path d="M6 11.5H5v8.5h14v-8.5h-1"/>',
+exit:'<path d="M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9"/>'};
+const svgI=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+(IC[k]||IC.i)+'</svg>';
+document.querySelectorAll("[data-ic]").forEach(x=>x.innerHTML=svgI(x.dataset.ic));
 function sRow(icon,title,sub,right,onclick){
-  const r=el(onclick?"button":"div","sr"),ic=el("div","si");ic.innerHTML=SICON[icon][1];ic.style.background=SICON[icon][0];
+  const r=el(onclick?"button":"div","sr"),ic=el("div","si");ic.innerHTML=svgI(icon);
   const t=el("div","tx");t.append(el("b",null,title));if(sub)t.append(el("span",null,sub));r.append(ic,t);if(right)r.append(right);if(onclick)r.onclick=onclick;return r;
 }
 function sw(key,after){const b=el("button","sw"+(cfg[key]?" on":""));b.setAttribute("role","switch");b.setAttribute("aria-checked",!!cfg[key]);
@@ -2694,8 +2874,8 @@ function sw(key,after){const b=el("button","sw"+(cfg[key]?" on":""));b.setAttrib
 function seg(key,opts){const d=el("div","seg");opts.forEach(([v,l])=>{const b=el("button",cfg[key]===v?"on":"",l);b.onclick=()=>{cfg[key]=v;saveCfg();[...d.children].forEach(x=>x.classList.toggle("on",x===b));applyCfg()};d.append(b)});return d}
 function swRow(icon,title,sub,key,after){const r=sRow(icon,title,sub,null,null);const s2=sw(key,after);r.append(s2);r.onclick=()=>s2.click();r.style.cursor="pointer";return r}
 function group(...rows){const g=el("div","sg");rows.forEach(x=>x&&g.append(x));return g}
-const chev=v=>{const f=document.createDocumentFragment();if(v)f.append(el("span","val",v));f.append(el("span","chev","›"));return f};
-function page(title,build){$("setTitle").textContent=title;$("setBack").classList.toggle("hide",title==="Paramètres");const B=$("setBody");B.innerHTML="";build(B);B.scrollTop=0}
+const chev=v=>{const f=document.createDocumentFragment();if(v)f.append(el("span","val",v));{const c=el("span","chev");c.innerHTML='<svg viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>';f.append(c)};return f};
+function page(title,build){$("setTitle").textContent=title;$("setBack").classList.toggle("hide",title==="Paramètres");const B=$("setBody");B.classList.toggle("sub",title!=="Paramètres");B.innerHTML="";build(B);B.scrollTop=0}
 function setHome(){page("Paramètres",B=>{
   B.append(group(
     sRow("g","Général","Unités, écran allumé",chev(),()=>setGeneral()),
@@ -2709,9 +2889,9 @@ function setHome(){page("Paramètres",B=>{
     sRow("s","Compteur de vitesse",cfg.speedo?"Affiché en navigation":"Masqué",chev(),()=>setAlerts())));
   B.append(el("div","sh","Compte"),group(
     sRow("c","Compte et connexion",user?user.email:"Pas connecté",chev(),()=>{$("set").classList.add("hide");$("bAcc").click()}),
-    sRow("c","Amis et messages","Pseudo, amis, surnoms",chev(),()=>{$("set").classList.add("hide");$("bHub").click()}),
-    sRow("c","Blip Premium",plan.premium?"Actif ⭐"+(plan.until?" jusqu'au "+new Date(plan.until).toLocaleDateString("fr-FR"):""):"Convois de 20, Lucia IA",chev(),()=>{$("set").classList.add("hide");openPay()}),
-    sRow("i","Mentions légales et confidentialité","CGU, données personnelles",chev(),()=>window.open("legal.html","_blank","noopener")),
+    sRow("fr","Amis et messages","Pseudo, amis, surnoms",chev(),()=>{$("set").classList.add("hide");$("bHub").click()}),
+    sRow("p","Blip Premium",plan.premium?"Actif"+(plan.until?" jusqu'au "+new Date(plan.until).toLocaleDateString("fr-FR"):""):"Convois jusqu'à 20 voitures, Lucia",chev(),()=>{$("set").classList.add("hide");openPay()}),
+    sRow("d","Mentions légales et confidentialité","CGU, données personnelles",chev(),()=>window.open("legal.html","_blank","noopener")),
     sRow("i","À propos","Blip — version "+APP_VER,null,null)));
 })}
 function setGeneral(){page("Général",B=>{
@@ -2727,7 +2907,7 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Zoom automatique","Dézoome quand tu roules vite","autoZoom"),
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
     swRow("m","Trafic en temps réel","Ton trajet devient orange ou rouge là où ça bouchonne","traffic"),
-    swRow("m","Alertes de mes amis sur la carte","Points police, danger, info","friendPins")));
+    swRow("m","Alertes de mes amis sur la carte","Prudence, danger, infos","friendPins")));
   if(closedMine.size){const rb=el("span","val","Réafficher");B.append(group(sRow("m","Commerces que j'ai masqués",closedMine.size+" retiré"+(closedMine.size>1?"s":"")+" de ta carte comme fermés",rb,()=>{
     closedMine.clear();try{localStorage.removeItem("blip-closed")}catch(e){}applyClosed();toast("Tous réaffichés");setMap()})))}
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
@@ -2769,7 +2949,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797633340";
+const APP_VER="1797634201";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
