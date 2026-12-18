@@ -74,6 +74,18 @@ svg{display:block}
 #nbi{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:#fff;padding:0 14px;font-size:16px}
 #nb .go{flex:none;width:72px;height:48px;font-size:18px}
 
+/* Compte */
+#auth{top:calc(env(safe-area-inset-top) + 70px);left:12px;right:72px;border-radius:22px;padding:16px;z-index:8}
+#auth h3{font:700 20px/1.1 Oswald,Impact,sans-serif;text-transform:uppercase;margin-bottom:4px}
+#auth p{color:var(--mute);font-size:13px;margin-bottom:10px}
+#auth input{width:100%;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:#fff;padding:0 14px;font-size:16px;margin-bottom:8px}
+#auth .row{display:flex;gap:8px;margin-top:4px}
+#auth .row button{flex:1;height:46px;border-radius:14px;font-size:15px;font-weight:600}
+#auth .pri{background:linear-gradient(90deg,var(--acc),var(--acc2))}
+#auth .sec2{background:var(--glass2);border:1px solid var(--line)}
+#amsg{font-size:13px;margin-top:8px;color:var(--cy);min-height:1em}
+#bAcc.on svg circle,#bAcc.on svg path{stroke:var(--cy)}
+
 /* Navigation */
 #instr{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;border-radius:24px;padding:12px;display:flex;align-items:center;gap:14px}
 #arwb{width:68px;height:68px;flex:none;border-radius:18px;background:linear-gradient(145deg,var(--acc),#a42bd6);display:grid;place-items:center}
@@ -94,7 +106,7 @@ svg{display:block}
 #eta .st span{font-size:11px;color:var(--mute)}
 #quit{width:50px;height:50px;flex:none;border-radius:50%;background:#e5354f;display:grid;place-items:center}
 #quit svg{width:20px;height:20px}
-body.nav #bFav,body.nav #bMe,body.nav #bTheme{display:none}
+body.nav #bFav,body.nav #bMe,body.nav #bTheme,body.nav #bAcc{display:none}
 body.nav #side{top:calc(env(safe-area-inset-top) + 112px)}
 
 #toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
@@ -129,11 +141,25 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
   <button id="bWake" aria-label="Mains libres : dire Lucia ou Edith">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>
   </button>
+  <button id="bAcc" aria-label="Mon compte">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+  </button>
   <button id="bMe" aria-label="Me recentrer">
     <svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L14 21z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
   </button>
 </div>
 
+<form id="auth" class="ui glass hide" autocomplete="on">
+  <h3 id="atitle">Mon compte</h3>
+  <p id="asub">Connecte-toi pour retrouver tes lieux sur tous tes appareils.</p>
+  <div id="aform">
+    <input id="aemail" type="email" placeholder="E-mail" autocomplete="email" inputmode="email" required>
+    <input id="apass" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password" minlength="6" required>
+    <div class="row"><button class="pri" id="aLogin" type="submit">Se connecter</button><button class="sec2" id="aSign" type="button">Créer un compte</button></div>
+  </div>
+  <div class="row hide" id="aout"><button class="sec2" id="aLogout" type="button">Se déconnecter</button><button class="sec2" id="aClose" type="button">Fermer</button></div>
+  <div id="amsg"></div>
+</form>
 <div id="instr" class="ui glass hide">
   <div id="arwb"><svg id="arw" viewBox="0 0 24 24"><path d="M12 2 20 12h-5v10H9V12H4z" fill="#fff"/></svg></div>
   <div style="flex:1"><div><span class="h" id="idist">--</span><span id="iang"></span></div><div id="itxt">—</div></div>
@@ -592,7 +618,9 @@ function drawFavs(){
 drawFavs();
 function addFav(name,ll){
   name=name.trim();if(!name||!ll)return;
-  favs=favs.filter(f=>norm(f.name)!==norm(name));favs.push({name,ll:[+ll[0].toFixed(6),+ll[1].toFixed(6)]});saveFavs();
+  const old=favs.find(f=>norm(f.name)===norm(name));
+  const nf={id:old?.id,name,ll:[+ll[0].toFixed(6),+ll[1].toFixed(6)]};
+  favs=favs.filter(f=>f!==old);favs.push(nf);saveFavs();cloudSave(nf);
   toast("Lieu enregistré : "+name);say(name+" est enregistré");
 }
 function findFav(q){
@@ -609,7 +637,7 @@ function showFavs(){
     const b=document.createElement("button"),n=document.createElement("b");n.textContent="★ "+f.name;b.append(n);b.style.flex="1";
     b.onclick=()=>{if(!pos)return toast("Place d'abord ta position");setDest(f.ll,f.name)};
     const x=document.createElement("button");x.className="x";x.textContent="✕";x.setAttribute("aria-label","Supprimer "+f.name);
-    x.onclick=()=>{favs.splice(k,1);saveFavs();showFavs()};
+    x.onclick=()=>{const g=favs[k];favs.splice(k,1);saveFavs();cloudDel(g);showFavs();showFavs()};
     row.append(b,x);box.append(row);
   });
   box.classList.toggle("hide");
@@ -765,6 +793,69 @@ function runWake(){
   try{r.start()}catch(e){wakeRec=null}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&wakeOn)setTimeout(runWake,500)});
+
+// ---------- Compte & base de données (Supabase) ----------
+const SB_URL="https://afhdqtedjdghizlhsiqi.supabase.co",SB_KEY="sb_publishable_2vUVs48hitSvKTjEs5eMVw_dSw9ni1N";
+let sb=null,user=null,hinted=false;
+async function sbInit(){
+  try{
+    const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
+    sb=createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    const {data}=await sb.auth.getSession();await setUser(data.session?.user||null);
+    sb.auth.onAuthStateChange((_e,ses)=>{setTimeout(()=>setUser(ses?.user||null),0)});
+  }catch(e){console.warn(e)}
+}
+async function setUser(u){
+  const was=user?.id;user=u;$("bAcc").classList.toggle("on",!!u);
+  if(u&&u.id!==was)await syncFavs();
+  authView();
+}
+async function syncFavs(){
+  const {data,error}=await sb.from("places").select("id,name,lng,lat").order("created_at");
+  if(error){toast("Synchro impossible : "+error.message);return}
+  const remote=data.map(r=>({id:r.id,name:r.name,ll:[r.lng,r.lat]}));
+  const missing=favs.filter(f=>!remote.some(r=>norm(r.name)===norm(f.name)));
+  for(const f of missing){
+    const {data:ins,error:e2}=await sb.from("places").insert({name:f.name,lng:f.ll[0],lat:f.ll[1]}).select("id").single();
+    if(!e2&&ins)remote.push({id:ins.id,name:f.name,ll:f.ll});
+  }
+  favs=remote;saveFavs();
+  toast(missing.length?missing.length+" lieu(x) ajouté(s) à ton compte":favs.length+" lieu(x) chargé(s) depuis ton compte");
+}
+async function cloudSave(f){
+  if(!sb||!user){if(!hinted){hinted=true;setTimeout(()=>toast("Enregistré sur ce téléphone. Connecte-toi (bouton profil) pour le garder en ligne."),1800)}return}
+  const row={name:f.name,lng:f.ll[0],lat:f.ll[1],updated_at:new Date().toISOString()};
+  const q=f.id?sb.from("places").update(row).eq("id",f.id).select("id").single():sb.from("places").insert(row).select("id").single();
+  const {data,error}=await q;
+  if(error){toast("Pas sauvegardé en ligne : "+error.message);return}
+  f.id=data.id;saveFavs();
+}
+async function cloudDel(f){if(sb&&user&&f?.id){const {error}=await sb.from("places").delete().eq("id",f.id);if(error)toast("Suppression en ligne impossible")}}
+function authView(){
+  const on=!!user;$("aform").classList.toggle("hide",on);$("aout").classList.toggle("hide",!on);
+  $("atitle").textContent=on?"Connecté":"Mon compte";
+  $("asub").textContent=on?(user.email+" · "+favs.length+" lieu(x) en ligne"):"Connecte-toi pour retrouver tes lieux sur tous tes appareils.";
+}
+$("bAcc").onclick=()=>{authView();$("amsg").textContent="";$("auth").classList.toggle("hide")};
+$("aClose").onclick=()=>$("auth").classList.add("hide");
+$("auth").addEventListener("submit",async e=>{
+  e.preventDefault();if(!sb)return($("amsg").textContent="Connexion au serveur impossible, réessaie.");
+  $("amsg").textContent="Connexion…";
+  const {error}=await sb.auth.signInWithPassword({email:$("aemail").value.trim(),password:$("apass").value});
+  if(error){$("amsg").textContent=/confirm/i.test(error.message)?"Confirme d'abord ton e-mail (lien reçu par mail), puis reconnecte-toi.":/invalid/i.test(error.message)?"E-mail ou mot de passe incorrect.":error.message;return}
+  $("apass").value="";$("amsg").textContent="";$("auth").classList.add("hide");
+});
+$("aSign").onclick=async()=>{
+  if(!sb)return;const email=$("aemail").value.trim(),password=$("apass").value;
+  if(!email||password.length<6){$("amsg").textContent="Mets ton e-mail et un mot de passe de 6 caractères minimum.";return}
+  $("amsg").textContent="Création…";
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:"https://nicolastunick-dotcom.github.io/blip-gps/"}});
+  if(error){$("amsg").textContent=error.message;return}
+  if(data.session){$("amsg").textContent="";$("auth").classList.add("hide");return}
+  $("amsg").textContent="Compte créé ! Ouvre le mail de confirmation, clique le lien, puis reviens ici et appuie sur « Se connecter ».";
+};
+$("aLogout").onclick=async()=>{await sb?.auth.signOut();user=null;$("bAcc").classList.remove("on");authView();toast("Déconnecté (tes lieux restent sur ce téléphone)")};
+sbInit();
 
 // ---------- Boutons ----------
 $("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}startAgent()}};
