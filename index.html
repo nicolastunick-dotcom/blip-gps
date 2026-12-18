@@ -563,7 +563,7 @@ async function command(raw){
   const go=/\b(emmene|amene|guide|conduis|lance|demarre)\b/.test(s);
   // enregistrer : "enregistre ce point comme chez Mathéo"
   const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
-  if(sv){const ll=dest||pos;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
+  if(sv){const ll=(/\b(ici|endroit|position|je suis|ou je suis)\b/.test(s)||!dest)?pos:dest;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
   let w=s.split(" ");while(w.length>1&&FILL.has(w[0]))w.shift();
   const q=w.join(" ");
   let done=null;
