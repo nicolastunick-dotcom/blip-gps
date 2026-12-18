@@ -59,6 +59,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .me{width:36px;height:36px;filter:drop-shadow(0 0 8px var(--acc))}
 .wp{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 0 0 3px #0007,0 0 22px var(--acc)}
 .maplibregl-ctrl-attrib{font-size:10px}
+body.nav #side{top:auto;bottom:calc(env(safe-area-inset-bottom) + 98px)}
+body.nav #bMe,body.nav #bFav{display:none}
+#bMic.agent{background:#22f2ff;border-color:#fff}
 #bMic.on{background:var(--acc);border-color:#fff;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,63,180,.25)}}
 #res .fr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
@@ -381,16 +384,16 @@ function progress(){
 // ---------- Navigation ----------
 async function startNav(){
   if(!R)return;
-  nav=true;
-  ["top","side","card","res"].forEach(i=>$(i).classList.add("hide"));
+  nav=true;document.body.classList.add("nav");
+  ["top","card","res"].forEach(i=>$(i).classList.add("hide"));
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
   if(pos)onPos(pos,null,null);
 }
 function stopNav(){
-  nav=false;stopSim();
+  nav=false;stopSim();document.body.classList.remove("nav");
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
-  ["top","side","card"].forEach(i=>$(i).classList.remove("hide"));
+  ["top","card"].forEach(i=>$(i).classList.remove("hide"));
   try{wl?.release();wl=null}catch(e){}
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:800});
   if(R)card(destName||"Point de passage",fmtD(R.dist)+" · "+fmtT(R.dur),true);
@@ -453,7 +456,7 @@ drawFavs();
 function addFav(name,ll){
   name=name.trim();if(!name||!ll)return;
   favs=favs.filter(f=>norm(f.name)!==norm(name));favs.push({name,ll:[+ll[0].toFixed(6),+ll[1].toFixed(6)]});saveFavs();
-  toast("Lieu enregistré : "+name);speak(name+" est enregistré");
+  toast("Lieu enregistré : "+name);say(name+" est enregistré");
 }
 function findFav(q){
   const core=x=>norm(x).replace(/^chez /,"");
@@ -476,6 +479,8 @@ function showFavs(){
 }
 
 // ---------- Commandes (voix ou texte) ----------
+let agentOn=false,last="";
+function say(t){last=t;if(!agentOn)speak(t)}
 function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}}
 const CATS=[
   {w:["banque","banques","distributeur","dab","retirer","liquide"],q:'["amenity"~"^(bank|atm)$"]',n:"banque"},
@@ -506,38 +511,40 @@ async function nearest(cat){
   return null;
 }
 async function command(raw){
+  last="";
   const s=norm(raw);
-  if(!pos){toast("Place d'abord ta position (GPS ou touche la carte)");speak("Je ne connais pas encore ta position");return}
+  if(!pos){toast("Place d'abord ta position (GPS ou touche la carte)");say("Erreur : je ne connais pas encore ta position");return last}
   const go=/\b(emmene|amene|guide|conduis|lance|demarre)\b/.test(s);
   // enregistrer : "enregistre ce point comme chez Mathéo"
   const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
-  if(sv){const ll=dest||pos;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return}
+  if(sv){const ll=dest||pos;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
   let w=s.split(" ");while(w.length>1&&FILL.has(w[0]))w.shift();
   const q=w.join(" ");
   let done=null;
   const f=findFav(q);
-  if(f){done=await setDest(f.ll,f.name);speak("Point placé : "+f.name)}
+  if(f){done=await setDest(f.ll,f.name);say("Point placé : "+f.name)}
   else{
     const near=/\b(plus proche|proche|pres|autour|a cote)\b/.test(q);
     const cat=CATS.find(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")));
     if(cat&&(near||q.split(" ").length<=3)){
       card("Recherche…",cat.n+" la plus proche",false);
       try{const b=await nearest(cat);
-        if(!b){card("Rien trouvé","Aucun(e) "+cat.n+" dans un rayon de 50 km.",false);speak("Je n'ai rien trouvé");return}
-        done=await setDest(b.ll,b.name);speak("Point placé : "+b.name+", à "+fmtD(b.d).replace(",",".").replace("km","kilomètres").replace(" m"," mètres"));
-      }catch(e){card("Recherche impossible","Le service des lieux ne répond pas, réessaie.",false);return}
+        if(!b){card("Rien trouvé","Aucun(e) "+cat.n+" dans un rayon de 50 km.",false);say("Erreur : aucun(e) "+cat.n+" trouvé(e) dans un rayon de 50 km");return last}
+        done=await setDest(b.ll,b.name);say("Point placé : "+b.name+", à "+fmtD(b.d).replace(",",".").replace("km","kilomètres").replace(" m"," mètres"));
+      }catch(e){card("Recherche impossible","Le service des lieux ne répond pas, réessaie.",false);say("Erreur : le service des lieux ne répond pas");return last}
     }else{
       card("Recherche…",q,false);
       try{
         const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
         const j=await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q))).json();
-        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);speak("Je n'ai pas trouvé");return}
+        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : « "+q+" » introuvable, il faut peut-être préciser la ville");return last}
         const nm=j[0].name||String(j[0].display_name).split(", ")[0];
-        done=await setDest([+j[0].lon,+j[0].lat],nm);speak("Point placé : "+nm);
-      }catch(e){toast("Recherche indisponible");return}
+        done=await setDest([+j[0].lon,+j[0].lat],nm);say("Point placé : "+nm);
+      }catch(e){toast("Recherche indisponible");say("Erreur : recherche indisponible");return last}
     }
   }
   if(go&&R)startNav();
+  return last;
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function listen(){
@@ -550,8 +557,48 @@ function listen(){
   try{r.start()}catch(e){$("bMic").classList.remove("on")}
 }
 
+// ---------- Copilote vocal ElevenLabs ----------
+const AGENT_ID="agent_6501ma4b6af1f7aay2jqqhkgdztg";
+let conv=null;
+const tools={
+  placer_point:async({destination})=>{
+    const r=await command(String(destination||""));
+    return R&&!/^Erreur/.test(r)?r+". Trajet : "+fmtD(R.dist)+", environ "+fmtT(R.dur)+".":r||"Erreur : rien trouvé";
+  },
+  enregistrer_lieu:async({nom,cible})=>{
+    const ll=cible==="position"?pos:(dest||pos);
+    if(!ll)return "Erreur : aucune position ni point sur la carte";
+    addFav(String(nom),ll);
+    if(cible!=="position"&&dest){destName=String(nom);$("ct").textContent=destName}
+    return "Lieu enregistré sous le nom "+nom;
+  },
+  lancer_navigation:async()=>{
+    if(!R)return "Erreur : aucun point n'est placé, il faut d'abord une destination";
+    if(fake)startSim();startNav();
+    return "Navigation lancée vers "+(destName||"le point")+", "+fmtD(R.dist)+", environ "+fmtT(R.dur);
+  }
+};
+async function startAgent(){
+  $("bMic").classList.add("on");toast("Connexion au copilote…");
+  try{
+    const {Conversation}=await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm");
+    conv=await Conversation.startSession({
+      agentId:AGENT_ID,connectionType:"webrtc",
+      dynamicVariables:{lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
+      clientTools:tools,
+      onConnect:()=>{agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");toast("Copilote en ligne — parle !")},
+      onDisconnect:()=>{agentOn=false;conv=null;$("bMic").classList.remove("on","agent")},
+      onError:e=>{console.warn(e);toast("Copilote : erreur de connexion")}
+    });
+  }catch(e){
+    console.warn(e);agentOn=false;conv=null;$("bMic").classList.remove("on","agent");
+    toast("Copilote indisponible, je passe en vocal simple");listen();
+  }
+}
+async function stopAgent(){try{await conv?.endSession()}catch(e){}conv=null;agentOn=false;$("bMic").classList.remove("on","agent");toast("Copilote coupé")}
+
 // ---------- Boutons ----------
-$("bMic").onclick=listen;
+$("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else startAgent()};
 $("bFav").onclick=showFavs;
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
 $("nb").addEventListener("submit",e=>{e.preventDefault();const v=$("nbi").value.trim();if(!v||!dest)return;addFav(v,dest);destName=v;$("ct").textContent=v;$("nb").classList.add("hide");$("nbi").blur()});
