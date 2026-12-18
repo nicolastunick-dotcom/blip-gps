@@ -1,0 +1,11 @@
+{
+  "name": "blip-gps",
+  "private": true,
+  "description": "Blip : GPS néon. L'app est index.html ; ce fichier ne sert qu'aux tests.",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

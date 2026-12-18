@@ -1,0 +1,224 @@
+// Tests de Blip : à lancer avant chaque mise en ligne.
+//   npm install          (une seule fois, installe Playwright)
+//   npx playwright install chromium   (une seule fois)
+//   npm test
+// Le script sert l'app en local, simule le GPS, le serveur d'itinéraire, la recherche et Supabase,
+// puis rejoue les parcours importants. Il s'arrête avec une erreur si quelque chose casse.
+const { chromium } = require("playwright");
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const PORT = 8799;
+const BASE = `http://localhost:${PORT}/`;
+const FAKE_SB = fs.readFileSync(path.join(__dirname, "fake-supabase.mjs"), "utf8");
+const OSRM = fs.readFileSync(path.join(__dirname, "fixtures/osrm-guise.json"), "utf8");
+const START = { latitude: 49.8986, longitude: 3.6296 }; // Guise
+const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
+const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".txt": "text/plain" };
+
+// ---------- mini serveur statique ----------
+const server = http.createServer((req, res) => {
+  const p = path.normalize(decodeURIComponent(new URL(req.url, BASE).pathname)).replace(/^[/\\]+/, "") || "index.html";
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
+  fs.createReadStream(f).pipe(res);
+});
+
+// ---------- outils ----------
+const results = [];
+let browser;
+function check(cond, msg) { if (!cond) throw new Error(msg); }
+async function test(name, fn) {
+  const t0 = Date.now();
+  try { await fn(); results.push([true, name]); console.log(`  ✔ ${name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
+  catch (e) { results.push([false, name]); console.log(`  ✘ ${name}\n      ${e.message.split("\n")[0]}`); }
+}
+async function newCtx(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "fr-FR", ...(opts.noGps ? {} : { geolocation: START, permissions: ["geolocation"] }) });
+  return ctx;
+}
+async function open(ctx, opts = {}) {
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on("pageerror", (e) => p.errors.push(e.message));
+  await p.route("**/*", (r) => {
+    const u = r.request().url();
+    if (u.startsWith(BASE)) return r.continue();
+    if (/supabase-js/.test(u)) return r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: opts.sb ? FAKE_SB.replace('let U = JSON.parse(localStorage.getItem("fake-user") || "null")', opts.sb === "guest" ? "let U = null" : 'let U = JSON.parse(localStorage.getItem("fake-user") || "null")') : "throw 0" });
+    if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
+    if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: PHOTON });
+    if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
+    return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
+  });
+  await p.addInitScript(() => { // garde une référence à la carte de l'app dans window.__map
+    let ml;
+    Object.defineProperty(window, "maplibregl", { configurable: true, get: () => ml, set(v) { const M = v.Map; v.Map = class extends M { constructor(o) { super(o); window.__map = this; } }; ml = v; } });
+  });
+  await p.addInitScript((o) => {
+    localStorage.setItem("blip-cfg", JSON.stringify({ voice: false, mapStyle: "neon" }));
+    if (o.user && !sessionStorage.getItem("t-init")) { sessionStorage.setItem("t-init", 1); localStorage.setItem("fake-user", JSON.stringify({ id: o.user, email: o.user + "@test" })); }
+  }, { user: opts.user });
+  await p.goto(BASE + "index.html" + (opts.query || ""));
+  await p.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 8000 });
+  await p.waitForTimeout(800);
+  return p;
+}
+const txt = (p, sel) => p.locator(sel).first().innerText().catch(() => "");
+async function searchAndPick(p) {
+  await p.fill("#q", "");
+  await p.type("#q", "Mairie", { delay: 30 });
+  await p.locator("#res button").first().waitFor({ timeout: 5000 });
+  await p.locator("#res button").first().click();
+}
+async function openHub(p) {
+  await p.click("#bMenu").catch(() => {});
+  await p.waitForTimeout(250);
+  await p.click("#bHub");
+  await p.waitForTimeout(500);
+}
+function along(c, d) {
+  let acc = 0;
+  for (let i = 0; i < c.length - 1; i++) {
+    const a = c[i], b = c[i + 1], k = Math.cos((a[1] * Math.PI) / 180), L = Math.hypot((b[0] - a[0]) * 111320 * k, (b[1] - a[1]) * 110540);
+    if (acc + L >= d) { const f = (d - acc) / L; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }
+    acc += L;
+  }
+  return c[c.length - 1];
+}
+
+// ---------- scénarios ----------
+(async () => {
+  await new Promise((r) => server.listen(PORT, r));
+  browser = await chromium.launch({ args: GL });
+  console.log("Tests Blip\n");
+
+  await test("Le code JavaScript se lit sans erreur de syntaxe", async () => {
+    const h = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    new Function(h.split("<script>")[1].split("</script>")[0]);
+    const v = fs.readFileSync(path.join(ROOT, "version.txt"), "utf8").trim();
+    check(h.includes(`APP_VER="${v}"`), "APP_VER différent de version.txt");
+  });
+
+  await test("Ouverture : logo, puis carte sur ma position, sans erreur", async () => {
+    const ctx = await newCtx(); const p = await open(ctx);
+    const c = await p.evaluate(() => window.__map.getCenter().toArray());
+    check(Math.abs(c[0] - START.longitude) < 0.01 && Math.abs(c[1] - START.latitude) < 0.01, "la carte n'est pas centrée sur la position");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Recherche → itinéraire → GO → guidage qui avance", async () => {
+    const ctx = await newCtx(); const p = await open(ctx);
+    await searchAndPick(p);
+    await p.locator("#bGo").waitFor({ state: "visible", timeout: 6000 });
+    check(/min/.test(await txt(p, "#c1")), "durée absente sur la carte du trajet");
+    await p.click("#bGo");
+    await p.waitForTimeout(800);
+    check(await p.evaluate(() => document.body.classList.contains("nav")), "le mode navigation ne s'est pas lancé");
+    const coords = JSON.parse(OSRM).routes[0].geometry.coordinates;
+    const left0 = await txt(p, "#etad");
+    for (let d = 40; d <= 280; d += 40) { const q = along(coords, d); await ctx.setGeolocation({ latitude: q[1], longitude: q[0], accuracy: 5 }); await p.waitForTimeout(500); }
+    const left1 = await txt(p, "#etad");
+    check(left0 !== left1, `la distance restante ne bouge pas (${left0})`);
+    check((await txt(p, "#itxt")).length > 3, "pas d'instruction affichée");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Sortie de route → recalcul en moins de 2 s", async () => {
+    const ctx = await newCtx(); const p = await open(ctx);
+    await searchAndPick(p); await p.locator("#bGo").waitFor({ state: "visible" }); await p.click("#bGo"); await p.waitForTimeout(600);
+    const coords = JSON.parse(OSRM).routes[0].geometry.coordinates, q = along(coords, 120);
+    await ctx.setGeolocation({ latitude: q[1], longitude: q[0], accuracy: 5 }); await p.waitForTimeout(700);
+    await ctx.setGeolocation({ latitude: q[1] + 0.0012, longitude: q[0] + 0.0012, accuracy: 5 }); await p.waitForTimeout(700);
+    await ctx.setGeolocation({ latitude: q[1] + 0.0013, longitude: q[0] + 0.0013, accuracy: 5 });
+    let ok = false; for (let i = 0; i < 20 && !ok; i++) { ok = /Recalcul|Nouvel/.test(await txt(p, "#toast")); if (!ok) await p.waitForTimeout(100); }
+    check(ok, "aucun recalcul déclenché");
+    await ctx.close();
+  });
+
+  await test("Serveur d'itinéraire en panne → message clair + Réessayer, pas de GO", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { osrmDown: true });
+    await searchAndPick(p);
+    await p.waitForFunction(() => /Pas de route/i.test(document.getElementById("ct").innerText), null, { timeout: 12000 });
+    check(await p.locator("#cs button", { hasText: "Réessayer" }).isVisible(), "pas de bouton Réessayer");
+    check(!(await p.locator("#bGo").isVisible()), "le bouton GO est visible sans itinéraire");
+    await ctx.close();
+  });
+
+  await test("Sans GPS : message utile, la recherche marche quand même", async () => {
+    const ctx = await newCtx({ noGps: true }); const p = await open(ctx);
+    check(/Localisation refusée/.test(await txt(p, "#toast")), "pas d'explication sur le GPS refusé");
+    await p.fill("#q", ""); await p.type("#q", "Mairie", { delay: 30 });
+    await p.locator("#res button").first().waitFor({ timeout: 5000 });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Convoi : créer, rejoindre par code, se voir, point de regroupement", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: true, user: "u1" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openHub(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Sortie test");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor({ timeout: 4000 });
+    const code = (await txt(A, "#hub .cvcode")).trim();
+    check(/^[A-HJ-NP-Z2-9]{6}$/.test(code), "code invalide : " + code);
+    const B = await open(ctx, { sb: true, user: "u2" });
+    await openHub(B);
+    await B.fill('input[placeholder="Code du convoi"]', code);
+    await B.click('#hub button:text-is("Rejoindre")');
+    await ctx.setGeolocation({ latitude: START.latitude + 0.0005, longitude: START.longitude + 0.0005 });
+    await B.waitForTimeout(4000);
+    check((await A.locator(".cvmk").count()) === 1, "le chef ne voit pas l'autre voiture");
+    check((await B.locator(".cvmk").count()) === 1, "le membre ne voit pas le chef");
+    await A.click('#hub button:has-text("Regroupement")');
+    await B.waitForTimeout(1500);
+    check((await B.locator(".meetmk").count()) === 1, "le point de regroupement n'arrive pas chez le membre");
+    check(/Regroupement/.test(await txt(B, "#cvBar")) || !(await B.locator("#cvBar").isVisible()), "pas d'alerte de regroupement");
+    check(!A.errors.length && !B.errors.length, "erreurs : " + [...A.errors, ...B.errors].join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Lien d'invitation → mode invité → dans le convoi", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: true, user: "u1" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openHub(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Invitation");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor();
+    const code = (await txt(A, "#hub .cvcode")).trim();
+    const B = await open(ctx, { sb: "guest", query: "?convoi=" + code });
+    check(await B.locator("#joinSh").isVisible(), "l'écran d'invitation ne s'ouvre pas");
+    check(!B.url().includes("convoi="), "le code reste dans l'adresse");
+    await B.fill("#joinPseudo", "invite01");
+    await B.click("#joinForm button");
+    await B.waitForTimeout(2500);
+    check(/Invitation/.test(await txt(B, "#cvBar")), "l'invité n'a pas rejoint le convoi");
+    await A.waitForTimeout(2500);
+    check((await A.locator(".cvrow").allInnerTexts()).some((t) => /invite01/.test(t)), "le chef ne voit pas l'invité dans la liste");
+    await ctx.close();
+  });
+
+  await test("Premium : l'écran s'ouvre depuis les réglages, la page légale existe", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u1" });
+    await p.click("#bMenu").catch(() => {}); await p.waitForTimeout(250); await p.click("#bSet"); await p.waitForTimeout(300);
+    await p.click("#setBody >> text=Blip Premium");
+    check(await p.locator("#pay").isVisible(), "l'écran Premium ne s'ouvre pas");
+    await p.click("#payX");
+    const r = await p.goto(BASE + "legal.html");
+    check(r.ok() && /Politique de confidentialit/.test(await p.content()), "legal.html absente");
+    await ctx.close();
+  });
+
+  await browser.close(); server.close();
+  const ko = results.filter((r) => !r[0]).length;
+  console.log(`\n${results.length - ko}/${results.length} tests OK`);
+  process.exit(ko ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
