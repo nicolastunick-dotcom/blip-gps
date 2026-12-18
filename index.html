@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Blip — GPS néon</title>
 <meta name="theme-color" content="#120a26">
@@ -1208,15 +1209,26 @@ function arrowSVG(deg){
 }
 function bendWord(a){const x=Math.abs(a),side=a>0?"à droite":"à gauche";
   return x<45?"Courbe "+side:x<90?"Virage "+side:x<140?"Virage serré "+side:"Épingle "+side}
-let curSpeed=0,lastArrow="",lastPT=0,curLim=null,limT=0,limBusy=false;
+let curSpeed=0,lastArrow="",lastPT=0,curLim=null,limT=0,limBusy=false,limZ=null;
+// Limitations : on télécharge les routes autour (450 m) une seule fois, puis on cherche localement
+// la route la plus proche à chaque position. Overpass n'est rappelé qu'en sortant de la zone.
+function parseLim(ms){if(!ms)return null;const m=String(ms).match(/(\d+)\s*(mph)?/);if(m)return m[2]?Math.round(+m[1]*1.609):+m[1];
+  if(/FR:urban/i.test(ms))return 50;if(/FR:rural/i.test(ms))return 80;if(/FR:motorway/i.test(ms))return 130;return null}
+function limLocal(){
+  if(!limZ||!pos)return;let best=null,bd=22;
+  for(const w of limZ.ways){const g=w.g;for(let i=0;i<g.length-1;i++){const d=segDist(pos,g[i],g[i+1]);
+    if(d<bd&&(!(curSpeed>2)||Math.abs(Math.abs(adiff(heading,brg(g[i],g[i+1])))-90)>25)){bd=d;best=w}}}
+  curLim=best?best.v:null;
+}
 async function limFetch(){
-  if(!cfg.limit||limBusy||Date.now()-limT<12000||!pos)return;limBusy=true;limT=Date.now();
+  if(!cfg.limit||!pos)return;
+  if(limZ&&dist(pos,limZ.c)<300){limLocal();return}
+  if(limBusy||Date.now()-limT<8000)return;limBusy=true;limT=Date.now();
   try{
-    const q=`[out:json][timeout:8];way(around:18,${pos[1]},${pos[0]})[highway][maxspeed];out tags 3;`;
+    const c=pos.slice(),q=`[out:json][timeout:10];way(around:450,${c[1]},${c[0]})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"][maxspeed];out tags geom 80;`;
     const j=await overpass(q);
-    const ms=(j.elements||[]).map(e=>e.tags.maxspeed).find(Boolean);
-    let v=null;if(ms){const m=String(ms).match(/(\d+)\s*(mph)?/);if(m)v=m[2]?Math.round(+m[1]*1.609):+m[1];else if(/FR:urban/i.test(ms))v=50;else if(/FR:rural/i.test(ms))v=80;else if(/FR:motorway/i.test(ms))v=130}
-    curLim=v;
+    limZ={c,ways:(j.elements||[]).filter(e=>e.geometry).map(e=>({v:parseLim(e.tags.maxspeed),g:e.geometry.map(p=>[p.lon,p.lat])})).filter(w=>w.v)};
+    limLocal();
   }catch(e){}finally{limBusy=false}
 }
 const navBearing=()=>cfg.northUp?0:heading,navPitch=()=>cfg.view3d?60:0;
@@ -1334,17 +1346,40 @@ $("q").addEventListener("input",()=>{
   if(v.length<3){$("res").classList.add("hide");return}
   qt=setTimeout(()=>search(v),450);
 });
+// Saisie : Photon (fait pour l'autocomplétion). Nominatim seulement en secours, 1 requête/s max + cache.
+const sCache=new Map();let sAb=null,nomT=0;
+async function nomi(url){
+  if(sCache.has(url))return sCache.get(url);
+  const w=nomT+1100-Date.now();if(w>0)await new Promise(r=>setTimeout(r,w));nomT=Date.now();
+  const j=await (await fetch(url)).json();sCache.set(url,j);return j;
+}
+function photonRows(j){return (j.features||[]).map(f=>{const p=f.properties||{},c=f.geometry.coordinates;
+  const street=p.street?(p.housenumber?p.housenumber+" ":"")+p.street:"";
+  return{ll:[+c[0],+c[1]],name:p.name||street||p.city||"Lieu",sub:[p.name?street:"",p.postcode&&p.city?p.postcode+" "+p.city:(p.city||p.county||""),p.country!=="France"?p.country:""].filter(Boolean).join(", ")}})}
 async function search(v){
+  const key=v.toLowerCase()+"|"+(pos?pos.map(x=>x.toFixed(1)).join(","):"");
+  let rows=sCache.get(key);
   try{
-    const j=await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&q="+encodeURIComponent(v))).json();
-    const box=$("res");box.innerHTML="";
-    if(!j.length){box.textContent="";const b=document.createElement("button");b.textContent="Aucun résultat";box.append(b)}
-    j.forEach(r=>{
+    if(!rows){
+      if(sAb)sAb.abort();sAb=new AbortController();
+      try{
+        const bias=pos?`&lat=${pos[1].toFixed(4)}&lon=${pos[0].toFixed(4)}`:"";
+        const r=await fetch("https://photon.komoot.io/api/?limit=5&lang=fr&q="+encodeURIComponent(v)+bias,{signal:sAb.signal});
+        if(!r.ok)throw 0;rows=photonRows(await r.json());
+      }catch(e){
+        if(e&&e.name==="AbortError")return;
+        const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fr&q="+encodeURIComponent(v));
+        rows=j.map(r=>{const parts=String(r.display_name).split(", ");return{ll:[+r.lon,+r.lat],name:r.name||parts[0],sub:parts.slice(1,4).join(", ")}});
+      }
+      sCache.set(key,rows);if(sCache.size>200)sCache.delete(sCache.keys().next().value);
+    }
+    if($("q").value.trim()!==v)return;
+    const box=$("res");box.textContent="";
+    if(!rows.length){const b=document.createElement("button");b.textContent="Aucun résultat";box.append(b)}
+    rows.forEach(r=>{
       const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
-      const parts=String(r.display_name).split(", ");
-      n.textContent=r.name||parts[0];s.textContent=parts.slice(1,4).join(", ");
-      b.append(n,s);
-      b.onclick=()=>{$("q").value="";$("q").blur();if(!pos)toast("Place d'abord ta position (GPS ou touche la carte)");else setDest([+r.lon,+r.lat],n.textContent)};
+      n.textContent=r.name;s.textContent=r.sub;b.append(n,s);
+      b.onclick=()=>{$("q").value="";$("q").blur();box.classList.add("hide");if(!pos)toast("Place d'abord ta position (GPS ou touche la carte)");else setDest(r.ll,r.name)};
       box.append(b);
     });
     box.classList.remove("hide");
@@ -1468,7 +1503,7 @@ async function command(raw){
       card("Recherche…",q,false);
       try{
         const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
-        const j=await (await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q))).json();
+        const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
         if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : « "+q+" » introuvable, il faut peut-être préciser la ville");return last}
         const nm=j[0].name||String(j[0].display_name).split(", ")[0];
         done=await setDest([+j[0].lon,+j[0].lat],nm);say("Point placé : "+nm);
@@ -2403,7 +2438,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797621483";
+const APP_VER="1797631341";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
