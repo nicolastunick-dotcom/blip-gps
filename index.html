@@ -1177,7 +1177,7 @@ function remainText(){
   const t=tr?tr.time:R.dur;return "Trajet de "+fmtD(R.dist).replace("km"," kilomètres")+", environ "+fmtT(t).replace("min"," minutes")+(tr&&tr.delay>=60?", bouchons compris":"")+".";
 }
 async function luciaLocal(raw){
-  raw=String(raw).replace(/^\s*(?:(?:hey|eh|ok|alors|bon|ouais|oui|dis|lucia|lucie|s['’ ]?il (?:te|vous) pla[iî]t|stp|svp|tu peux|est[- ]ce que tu peux|peux[- ]tu|on va|il faut|faudrait|je veux|j['’ ]?aimerais|je voudrais)[\s,!.]+)+/i,"");
+  raw=String(raw).replace(/^\s*(?:(?:hey|eh|ok|alors|bon|ouais|oui|dis lucia|lucia|lucie|s['’ ]?il (?:te|vous) pla[iî]t|stp|svp|tu peux|est[- ]ce que tu peux|peux[- ]tu|on va|il faut|faudrait|je veux|j['’ ]?aimerais|je voudrais)[\s,!.]+)+/i,"");
   const s=norm(raw);if(!s)return false;
   // merci / fin
   if(/^(merci|c est bon|ok merci|ca marche|parfait|super)\b/.test(s)&&s.split(" ").length<=4){luciaSay(["Avec plaisir.","De rien, bonne route.","Pas de souci."][Math.floor(Math.random()*3)]);return true}
@@ -1999,7 +1999,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797613195";
+const APP_VER="1797613233";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
