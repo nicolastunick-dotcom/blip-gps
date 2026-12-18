@@ -537,7 +537,8 @@ async function ttPing(){if(ttOk!==null)return ttOk;try{const j=await (await fetc
 async function addTraffic(){
   try{
     const has=map.getLayer("tt");
-    if(!cfg.traffic){if(has)map.setLayoutProperty("tt","visibility","none");return}
+    // le trafic ne s'affiche que quand un itinéraire est posé
+    if(!cfg.traffic||!dest){if(has)map.setLayoutProperty("tt","visibility","none");return}
     if(has){map.setLayoutProperty("tt","visibility","visible");return}
     if(!await ttPing()||map.getLayer("tt"))return;
     map.addSource("tt",{type:"raster",tiles:[TT+"?mode=tile&z={z}&x={x}&y={y}"],tileSize:256,minzoom:6,maxzoom:18});
@@ -635,7 +636,7 @@ function useOpt(o,fit){
   const r=o.rt;selMode=o.k;
   R={coords:r.geometry.coordinates,steps:r.legs[0].steps,dist:r.distance,dur:r.duration};stepI=1;prep(R);
   routeGeo={type:"Feature",properties:{},geometry:r.geometry};
-  map.getSource("r")?.setData(routeGeo);
+  map.getSource("r")?.setData(routeGeo);addTraffic();
   map.getSource("ra")?.setData({type:"FeatureCollection",features:nav?[]:OPTS.filter(x=>x!==o).map(x=>({type:"Feature",properties:{},geometry:x.rt.geometry}))});
   if(!nav){
     routeCard();renderOpts(o);
@@ -652,7 +653,7 @@ function renderOpts(sel){
 }
 
 function clearDest(){
-  dest=null;R=null;OPTS=[];selMode="";routeGeo=EMPTY;map.getSource("r")?.setData(EMPTY);map.getSource("ra")?.setData(EMPTY);wpM.remove();
+  dest=null;R=null;OPTS=[];selMode="";routeGeo=EMPTY;map.getSource("r")?.setData(EMPTY);map.getSource("ra")?.setData(EMPTY);wpM.remove();addTraffic();
   hideCard();
 }
 
@@ -1399,7 +1400,7 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Garder le nord en haut","En navigation, la carte ne tourne pas","northUp"),
     swRow("m","Zoom automatique","Dézoome quand tu roules vite","autoZoom"),
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
-    swRow("m","Trafic en temps réel","Routes colorées : vert fluide, orange ralenti, rouge bouché","traffic"),
+    swRow("m","Trafic en temps réel","Pendant un itinéraire : vert fluide, orange ralenti, rouge bouché","traffic"),
     swRow("m","Alertes de mes amis sur la carte","Points police, danger, info","friendPins")));
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
 })}
@@ -1438,7 +1439,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797606224";
+const APP_VER="1797610630";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
