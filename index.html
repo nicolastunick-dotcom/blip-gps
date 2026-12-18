@@ -192,6 +192,10 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
     <input id="apass" type="password" placeholder="Mot de passe (6 caractères min.)" autocomplete="current-password" minlength="6" required>
     <div class="row"><button class="pri" id="aLogin" type="submit">Se connecter</button><button class="sec2" id="aSign" type="button">Créer un compte</button></div>
   </div>
+  <div id="apseudo" class="hide">
+    <p id="aplab" style="margin:10px 0 6px">Ton pseudo (tes potes t'ajoutent avec) :</p>
+    <div class="row" style="margin:0 0 8px"><input id="apin" placeholder="ex : nico02" maxlength="20" autocomplete="off" style="margin:0;flex:1"><button class="pri" id="apok" type="button" style="flex:none;width:70px">OK</button></div>
+  </div>
   <div class="row hide" id="aout"><button class="sec2" id="aLogout" type="button">Se déconnecter</button><button class="sec2" id="aClose" type="button">Fermer</button></div>
   <div id="amsg"></div>
 </form>
@@ -795,7 +799,7 @@ async function startAgent(first){
     const {Conversation}=await import("https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.39.0/+esm");
     conv=await Conversation.startSession({
       agentId:AGENT_ID,connectionType:"webrtc",
-      dynamicVariables:{amis:user?(friends.filter(f=>f.status==="accepted").map(f=>f.pseudo).join(", ")||"Aucun ami pour l'instant"):"Pas connecté : les messages ne marchent pas",lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
+      dynamicVariables:{amis:user?(friends.filter(f=>f.status==="accepted").map(f=>aliases[f.id]?aliases[f.id]+" (pseudo "+f.pseudo+")":f.pseudo).join(", ")||"Aucun ami pour l'instant"):"Pas connecté : les messages ne marchent pas",lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
       clientTools:tools,
       onConnect:()=>{agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");toast("Lucia t'écoute")},
       onDisconnect:()=>{agentOn=false;conv=null;$("bMic").classList.remove("on","agent");if(wakeOn)setTimeout(runWake,900)},
@@ -842,7 +846,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&wakeOn)se
 
 // ---------- Compte & base de données (Supabase) ----------
 const SB_URL="https://afhdqtedjdghizlhsiqi.supabase.co",SB_KEY="sb_publishable_2vUVs48hitSvKTjEs5eMVw_dSw9ni1N";
-let sb=null,user=null,hinted=false;
+let sb=null,user=null,hinted=false,hubMe=()=>null;
 async function sbInit(){
   try{
     const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
@@ -879,7 +883,8 @@ async function cloudSave(f){
 }
 async function cloudDel(f){if(sb&&user&&f?.id){const {error}=await sb.from("places").delete().eq("id",f.id);if(error)toast("Suppression en ligne impossible")}}
 function authView(){
-  const on=!!user;$("aform").classList.toggle("hide",on);$("aout").classList.toggle("hide",!on);
+  const on=!!user;$("aform").classList.toggle("hide",on);$("aout").classList.toggle("hide",!on);$("apseudo").classList.toggle("hide",!on);
+  if(on){$("aplab").textContent=hubMe()?"Ton pseudo : "+hubMe().pseudo+" (tu peux le changer)":"Choisis ton pseudo (tes potes t'ajoutent avec) :"}
   $("atitle").textContent=on?"Connecté":"Mon compte";
   $("asub").textContent=on?(user.email+" · "+favs.length+" lieu(x) en ligne"):"Connecte-toi pour retrouver tes lieux sur tous tes appareils.";
 }
@@ -905,26 +910,42 @@ $("aLogout").onclick=async()=>{await sb?.auth.signOut();user=null;$("bAcc").clas
 sbInit();
 
 // ---------- Hub : amis & messages ----------
-let me=null,friends=[],msgs=[],chan=null,thread=null,kind="text",msgMk={};
+let me=null,friends=[],msgs=[],chan=null,thread=null,kind="text",msgMk={},aliases={};
+hubMe=()=>me;
 const KLAB={text:"",police:"POLICE",danger:"DANGER",info:"INFO"},KIC={text:"✉",police:"P",danger:"!",info:"i"};
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<1?"à l'instant":m<60?"il y a "+m+" min":m<1440?"il y a "+Math.round(m/60)+" h":"il y a "+Math.round(m/1440)+" j"};
-const pseudoOf=id=>id===user?.id?(me?.pseudo||"Moi"):(friends.find(f=>f.id===id)?.pseudo||"Quelqu'un");
+const nameOf=f=>f?(aliases[f.id]||f.pseudo):"Quelqu'un";
+const pseudoOf=id=>id===user?.id?(me?.pseudo||"Moi"):nameOf(friends.find(f=>f.id===id));
+async function savePseudo(p){
+  p=String(p||"").trim();if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p)){toast("Pseudo : 3 à 20 caractères, lettres, chiffres, . - _");return false}
+  const q=me?sb.from("profiles").update({pseudo:p}).eq("id",user.id):sb.from("profiles").insert({id:user.id,pseudo:p});
+  const {data,error}=await q.select("id,pseudo").single();
+  if(error){toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Erreur : "+error.message);return false}
+  me=data;toast("Pseudo enregistré : "+me.pseudo);authView();return true;
+}
+async function setAlias(f,a){
+  a=String(a||"").trim().slice(0,30);
+  if(!a){await sb.from("contact_names").delete().eq("owner",user.id).eq("friend",f.id);delete aliases[f.id];return}
+  const {error}=await sb.from("contact_names").upsert({owner:user.id,friend:f.id,alias:a,updated_at:new Date().toISOString()});
+  if(error)return toast("Erreur : "+error.message);aliases[f.id]=a;
+}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 async function hubStart(){
-  const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;
+  const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;authView();
   await loadFriends();await loadMsgs();
   hubStop();
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
     .subscribe();
-  if(!me)setTimeout(()=>toast("Choisis ton pseudo dans Amis (bouton bulle) pour que tes potes te trouvent"),2500);
+  if(!me)setTimeout(()=>toast("Choisis ton pseudo (bouton profil) pour que tes potes te trouvent"),2500);
 }
 function hubStop(){if(chan){sb.removeChannel(chan);chan=null}}
 async function loadFriends(){
   const {data,error}=await sb.from("friendships").select("id,requester,addressee,status");if(error)return;
   const ids=data.map(f=>f.requester===user.id?f.addressee:f.requester);
   const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo").in("id",ids):{data:[]};
+  const {data:cn}=await sb.from("contact_names").select("friend,alias");aliases={};(cn||[]).forEach(c=>aliases[c.friend]=c.alias);
   friends=data.map(f=>{const id=f.requester===user.id?f.addressee:f.requester;return{fid:f.id,id,status:f.status,incoming:f.addressee===user.id,pseudo:(ps||[]).find(p=>p.id===id)?.pseudo||"?"}});
 }
 async function loadMsgs(){
@@ -952,12 +973,13 @@ function onNewMsg(m){
   if(thread===m.sender)renderThread();
 }
 function findFriend(name){
-  const n=norm(name),acc=friends.filter(f=>f.status==="accepted");
-  return acc.find(f=>norm(f.pseudo)===n)||acc.find(f=>norm(f.pseudo).startsWith(n)||n.startsWith(norm(f.pseudo)))||acc.find(f=>n.length>=3&&norm(f.pseudo).includes(n));
+  const n=norm(name).replace(/^(a |au |chez )/,""),acc=friends.filter(f=>f.status==="accepted");
+  const keys=f=>[aliases[f.id],f.pseudo].filter(Boolean).map(norm);
+  return acc.find(f=>keys(f).includes(n))||acc.find(f=>keys(f).some(k=>k.startsWith(n)||n.startsWith(k)))||acc.find(f=>n.length>=3&&keys(f).some(k=>k.includes(n)));
 }
 async function sendMsgTo(name,body,k,withPos){
   if(!sb||!user)return "Erreur : il faut être connecté à ton compte Blip pour envoyer des messages";
-  const f=findFriend(name);if(!f)return "Erreur : "+name+" n'est pas dans tes amis acceptés"+(friends.length?" (amis : "+friends.filter(x=>x.status==="accepted").map(x=>x.pseudo).join(", ")+")":"");
+  const f=findFriend(name);if(!f)return "Erreur : "+name+" n'est pas dans tes amis acceptés"+(friends.length?" (amis : "+friends.filter(x=>x.status==="accepted").map(nameOf).join(", ")+")":"");
   return sendMsg(f,body,k,withPos);
 }
 async function sendMsg(f,body,k,withPos){
@@ -967,7 +989,7 @@ async function sendMsg(f,body,k,withPos){
   const {data,error}=await sb.from("messages").insert(row).select("*").single();
   if(error)return "Erreur : message pas envoyé ("+error.message+")";
   msgs.unshift(data);drawMsgMarkers();if(thread===f.id)renderThread();
-  return "Message envoyé à "+f.pseudo+(withPos?" avec ta position":"");
+  return "Message envoyé à "+nameOf(f)+(withPos?" avec ta position":"");
 }
 async function markRead(ids){if(!ids.length)return;const now=new Date().toISOString();await sb.from("messages").update({read_at:now}).in("id",ids);msgs.forEach(m=>{if(ids.includes(m.id))m.read_at=now});badge()}
 async function readMsgsForAgent(de){
@@ -987,8 +1009,7 @@ function renderHub(){
     B.append(el("div","hsec","Choisis ton pseudo"),el("p",null,"3 à 20 caractères : lettres, chiffres, point, tiret, _. Tes potes l'utiliseront pour t'ajouter."));
     const f=el("form","hin"),i=el("input");i.placeholder="ex : nico02";i.maxLength=20;const b=el("button","hbtn p","OK");f.append(i,b);B.append(f);
     f.onsubmit=async e=>{e.preventDefault();const p=i.value.trim();if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p))return toast("Pseudo invalide");
-      const {data,error}=await sb.from("profiles").insert({id:user.id,pseudo:p}).select("id,pseudo").single();
-      if(error)return toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Erreur : "+error.message);me=data;renderHub()};
+      if(await savePseudo(p))renderHub()};
     return;
   }
   const head=el("div","hsec","Ton pseudo : "+me.pseudo);B.append(head);
@@ -1009,23 +1030,28 @@ function renderHub(){
   B.append(el("div","hsec","Mes amis"));
   if(!acc.length)B.append(el("p",null,"Pas encore d'amis. Ajoute un pote avec son pseudo : il doit avoir créé son compte Blip."));
   acc.forEach(x=>{const last=msgs.find(m=>m.sender===x.id||m.recipient===x.id),un=msgs.filter(m=>m.sender===x.id&&m.recipient===user.id&&!m.read_at).length;
-    const r=el("button","hrow"),a=el("div","av",x.pseudo[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,x.pseudo),el("span",null,last?(last.sender===user.id?"Toi : ":"")+last.body:"Aucun message"));
+    const r=el("button","hrow"),a=el("div","av",nameOf(x)[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,last?(last.sender===user.id?"Toi : ":"")+last.body:"Aucun message"));
     r.append(a,t);if(un)r.append(el("div","dot"));r.onclick=()=>openThread(x.id);B.append(r)});
   if(out.length){B.append(el("div","hsec","En attente"));out.forEach(x=>B.append(el("p",null,x.pseudo+" n'a pas encore accepté")))}
 }
 function openThread(id){thread=id;renderThread();markRead(msgs.filter(m=>m.sender===id&&m.recipient===user.id&&!m.read_at).map(m=>m.id))}
 function renderThread(){
   const f=friends.find(x=>x.id===thread);if(!f)return renderHub();
-  $("hubTitle").textContent=f.pseudo;$("hubBack").classList.remove("hide");$("hubCompose").classList.remove("hide");
+  $("hubTitle").textContent=nameOf(f);$("hubBack").classList.remove("hide");$("hubCompose").classList.remove("hide");
   const B=$("hubBody");B.innerHTML="";
+  const rn=el("form","hin");const ri=el("input");ri.placeholder="Surnom pour "+f.pseudo+" (ex : Théo)";ri.value=aliases[f.id]||"";ri.maxLength=30;
+  const rb=el("button","hbtn","Renommer");rn.append(ri,rb);rn.style.marginBottom="8px";
+  rn.onsubmit=async e=>{e.preventDefault();await setAlias(f,ri.value);toast(ri.value.trim()?f.pseudo+" s'appelle maintenant « "+ri.value.trim()+" »":"Surnom retiré");renderThread()};
+  B.append(el("div","hsec","Pseudo : "+f.pseudo),rn);
   const list=msgs.filter(m=>m.sender===thread||m.recipient===thread).slice().reverse();
-  if(!list.length)B.append(el("p","hsec","Dis bonjour à "+f.pseudo+" !"));
+  if(!list.length)B.append(el("p","hsec","Dis bonjour à "+nameOf(f)+" !"));
   list.forEach(m=>{const d=el("div","bub "+(m.sender===user.id?"me":"them"));if(m.kind!=="text")d.append(el("span","tag",KLAB[m.kind]));d.append(document.createTextNode(m.body));
     const sm=el("small",null,ago(m.created_at)+(m.lng!=null?" · 📍 voir sur la carte":""));d.append(sm);
     if(m.lng!=null){d.style.cursor="pointer";d.onclick=()=>{$("hub").classList.add("hide");map.flyTo({center:[m.lng,m.lat],zoom:16})}}
     B.append(d)});
   B.scrollTop=B.scrollHeight;
 }
+$("apok").onclick=async()=>{if(await savePseudo($("apin").value)){$("apin").value=""}};
 $("bHub").onclick=()=>{const h=$("hub");if(h.classList.contains("hide")){$("auth").classList.add("hide");h.classList.remove("hide");renderHub()}else h.classList.add("hide")};
 $("hubClose").onclick=()=>$("hub").classList.add("hide");
 $("hubBack").onclick=()=>renderHub();
@@ -1033,6 +1059,11 @@ $("kinds").onclick=e=>{const b=e.target.closest("button");if(!b)return;kind=b.da
 $("msgForm").onsubmit=async e=>{e.preventDefault();const v=$("msgIn").value.trim();if(!v||!thread)return;const f=friends.find(x=>x.id===thread);
   const r=await sendMsg(f,v,kind,$("withPos").checked);if(/^Erreur/.test(r))toast(r);else{$("msgIn").value="";}};
 setInterval(()=>{if(user&&msgs.some(m=>m.lng!=null))drawMsgMarkers()},60000);
+
+// ---------- Mise à jour automatique ----------
+const APP_VER="1797603218";
+async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
+checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
 // ---------- Boutons ----------
 $("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}startAgent()}};
