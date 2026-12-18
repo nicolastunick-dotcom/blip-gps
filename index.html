@@ -47,6 +47,15 @@ svg{display:block}
 #side button+button{border-top:1px solid var(--line)}
 #side svg{width:21px;height:21px}
 #bWake.agent{background:var(--acc)}
+#repSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:22px;padding:14px 14px 10px;z-index:30}
+.rs-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rs-h b{font-size:20px}.rs-h button{width:36px;height:36px;font-size:18px;color:#fff}
+#repGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 12px Inter,sans-serif}
+.rk i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal}.rk svg{width:24px;height:24px}
+.rs-n{font-size:11px;color:var(--mute);margin:10px 2px 2px}
+#stillQ{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:999px;z-index:25;font:600 14px Inter,sans-serif;white-space:nowrap}
+#stillQ button{padding:8px 14px;border-radius:999px;background:var(--glass2);border:1px solid var(--line);color:#fff;font-weight:700}#stillY{background:#1fbf7a!important}
+.rmk{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;box-shadow:0 0 0 2px #0008,0 0 14px currentColor;cursor:pointer}.rmk svg{width:18px;height:18px}
 
 /* Bas d'écran : micro + fiche */
 #bottom{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:12px;pointer-events:none}
@@ -205,6 +214,9 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 <div id="res" class="ui glass hide"></div>
 
 <div id="side" class="ui glass">
+  <button id="bRep" aria-label="Signaler un incident">
+    <svg viewBox="0 0 24 24"><path d="M12 2.8 22.5 21h-21z" fill="#ff9a1f"/><path d="M11 9h2v6h-2zm0 7.6h2v2h-2z" fill="#1a0f2e"/></svg>
+  </button>
   <button id="bTheme" aria-label="Changer de style de carte">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>
   </button>
@@ -229,6 +241,12 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
   </button>
 </div>
 
+<div id="repSheet" class="ui glass hide">
+  <div class="rs-h"><b class="h">Signaler</b><button id="repX" aria-label="Fermer">✕</button></div>
+  <div id="repGrid"></div>
+  <p class="rs-n">Visible par tous les utilisateurs de Blip pendant un moment. La police, elle, ne va qu'à tes amis.</p>
+</div>
+<div id="stillQ" class="ui glass hide"><span id="stillT">Toujours là ?</span><button id="stillY">Oui</button><button id="stillN">Non</button></div>
 <form id="auth" class="ui glass hide" autocomplete="on">
   <h3 id="atitle">Mon compte</h3>
   <p id="asub">Connecte-toi pour retrouver tes lieux sur tous tes appareils.</p>
@@ -870,7 +888,7 @@ function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$
 function progress(){
   if(!R||!pos)return;
   const {d:cd,off}=curPos(R);
-  if(nav)jamVoice(cd);
+  if(nav){jamVoice(cd);repAhead(cd)}
   const st=R.steps;
   // prochaine manœuvre devant nous
   let i=st.findIndex((x,k)=>k>0&&R.mD[k]>cd+8);if(i<0)i=st.length-1;
@@ -1060,9 +1078,12 @@ async function command(raw){
   // enregistrer : "enregistre ce point comme chez Mathéo"
   const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
   if(sv){const ll=(/\b(ici|endroit|position|je suis|ou je suis)\b/.test(s)||!dest)?pos:dest;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
-  const rp=s.match(/\b(police|flics?|keufs?|gendarmes?|controle|radar|danger|accident|bouchon|travaux|obstacle)\b/);
+  const pk=/\b(accident|carambolage)\b/.test(s)?"accident":/\b(objet|debris|pneu|animal|chien|sanglier|biche)\b/.test(s)?"objet":/\b(travaux|chantier)\b/.test(s)?"travaux":/\b(route (fermee|barree|coupee)|fermee|barree)\b/.test(s)?"fermee":/\b(vehicule|voiture|camion) (arrete|en panne|a l arret|sur le bas cote)|en panne\b/.test(s)?"vehicule":/\b(verglas|neige|brouillard|inondation|innondee|grele)\b/.test(s)?"meteo":/\b(bouchon|embouteillage|ca bouchonne)\b/.test(s)?"bouchon":/\b(danger|obstacle|nid de poule|trou)\b/.test(s)?"danger":"";
+  if(pk&&!/\b(plus proche|ou est|emmene|aller)\b/.test(s)&&/\b(ici|la|signale|signaler|y a|il y a|attention|sur la route|devant|bas cote|sur le cote|bande d arret)\b/.test(s)&&!/\b(sur (le|mon) trajet|y a t il|est ce qu)\b/.test(s)){
+    const r=await pubReport(pk);toast(r);say(r.replace(/ Plus 5 points\./,""));return last}
+  const rp=s.match(/\b(police|flics?|keufs?|gendarmes?|controle|radar)\b/);
   if(rp&&!go&&/\b(ici|signale|signaler|point|attention|y a|il y a)\b/.test(s)&&!/\b(commissariat|gendarmerie|station|le plus proche|la plus proche)\b/.test(s)){
-    const k=/police|flic|keuf|gendarme|controle|radar/.test(rp[1])?"police":/danger|accident|obstacle/.test(rp[1])?"danger":"info";
+    const k="police";
     const pv=s.match(/\b(?:previens|previens|envoie a|dis a|alerte)\s+(.+?)(?:\s+(?:que|qu|qu'il|parce)\b|$)/);
     const r=await report(k,raw,pv?pv[1]:"");toast(r);say(r);return last}
   let w=s.split(" ");while(w.length>1&&FILL.has(w[0]))w.shift();
@@ -1153,7 +1174,7 @@ async function luciaLocal(raw){
   // lancer la navigation
   if(/^(go|c est parti|on y va|en route|lance|demarre)\b/.test(s)&&s.split(" ").length<=4){if(!R){luciaSay("Il me faut d'abord une destination.");return true}if(fake)startSim();startNav();luciaSay("C'est parti.");return true}
   // signalements, enregistrements, destinations : moteur de commandes existant
-  const isDest=destPart||/\b(emmene|amene|guide|conduis|mets (moi )?un point|place un point|trouve|ou est|plus proche|itineraire|chemin|enregistre|sauvegarde|memorise|police|flics?|keufs?|controle|radar|danger|accident)\b/.test(s);
+  const isDest=destPart||/\b(emmene|amene|guide|conduis|mets (moi )?un point|place un point|trouve|ou est|plus proche|itineraire|chemin|enregistre|sauvegarde|memorise|police|flics?|keufs?|controle|radar|danger|accident|objet|travaux|chantier|verglas|brouillard|panne|fermee|barree|obstacle)\b/.test(s);
   let q=s.split(" ");while(q.length>1&&FILL.has(q[0]))q.shift();q=q.join(" ");
   const cat=CATS.some(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")))&&q.split(" ").length<=4;
   // un nom de lieu dit tout seul (« Carrefour Market de Guise », « Saint-Quentin »)
@@ -1382,7 +1403,7 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 async function hubStart(){
   const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;authView();
   await loadFriends();await loadMsgs();
-  hubStop();
+  hubStop();repStart();
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -1430,6 +1451,98 @@ async function report(k,note,to){
   return out;
 }
 setInterval(()=>{if(myRep.length)drawRep();if(nav&&R&&Date.now()-jamT>180000)trafficInfo()},60000);
+// ---------- Communauté : signalements publics (comme Waze) ----------
+const RK={
+  accident:["Accident","#ff3b4e","M5 11l1.6-4.4A2 2 0 0 1 8.5 5.3h7a2 2 0 0 1 1.9 1.3L19 11h1v6h-2v2h-2.5v-2h-7v2H6v-2H4v-6zm2.2 0h9.6l-1.1-3.2H8.3zM2 3l3 3-1 1-3-3zm20 0-3 3 1 1 3-3z"],
+  danger:["Danger","#ff9a1f","M12 3 22 20H2zm-1 6v5h2V9zm0 7v2h2v-2z"],
+  objet:["Objet sur la route","#ffc83d","M4 9l8-4 8 4v7l-8 4-8-4zm8 2.2L6.4 8.4 12 5.6l5.6 2.8z"],
+  bouchon:["Bouchon","#ff5a3c","M2 13l1.2-3.3A1.5 1.5 0 0 1 4.6 8.7h4.8A1.5 1.5 0 0 1 10.8 9.7L12 13v4h-1.5v1.5H9V17H5v1.5H3.5V17H2zm10-2 1.2-3.3a1.5 1.5 0 0 1 1.4-1h4.8a1.5 1.5 0 0 1 1.4 1L22 11v4h-1.5v1.5H19V15h-4"],
+  travaux:["Travaux","#ff8a00","M10.5 3h3l1 4h-5zM9 9h6l1 4H8zm-1.5 6h9l1.5 5h-12zM4 20h16v1.5H4z"],
+  fermee:["Route fermée","#9b0f2a","M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM6 10.5v3h12v-3z"],
+  vehicule:["Véhicule arrêté","#7f8c9d","M3 12.2 5 7.8A2 2 0 0 1 6.8 6.6h8.6a2 2 0 0 1 1.6.8l3 4h.9a1 1 0 0 1 1 1V16h-2a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2v-2.8a1 1 0 0 1 1-1zm4-.4h4.5V8.4H7.6zm6.2 0h4.6l-2.3-3.4h-2.3z"],
+  meteo:["Verglas / météo","#4dabf7","M11 2h2v4.2l3-1.7 1 1.7-3.6 2.1L17 10.4l-1 1.7-3-1.7V14h-2v-3.6l-3 1.7-1-1.7 3.6-2.1L7 6.2l1-1.7 3 1.7zM4 18h16v2H4z"]
+};
+let pubReps=[],pubMk={},repT=0,repChan=null,stillFor=null,voted=new Set(JSON.parse(localStorage.getItem("blip-voted")||"[]"));
+function rkIcon(k,size){const v=RK[k]||RK.danger,i=el("i");i.style.background=v[1];i.style.color=v[1];
+  i.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="'+v[2]+'"/></svg>';return i}
+async function loadReps(force){
+  if(!sb||!user)return;if(!force&&Date.now()-repT<45000)return;repT=Date.now();
+  const c=map.getCenter(),dy=.35,dx=.5;
+  const {data}=await sb.from("reports").select("id,kind,lng,lat,created_at,expires_at,ups,downs").gte("lat",c.lat-dy).lte("lat",c.lat+dy).gte("lng",c.lng-dx).lte("lng",c.lng+dx).limit(300);
+  pubReps=data||[];drawReps();
+}
+function drawReps(){
+  const now=Date.now(),keep=new Set();
+  pubReps=pubReps.filter(r=>new Date(r.expires_at)>now);
+  for(const r of pubReps){keep.add(r.id);if(pubMk[r.id])continue;
+    const e=el("div","rmk");e.style.background=RK[r.kind]?.[1]||"#ff9a1f";e.style.color=e.style.background;
+    e.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="'+(RK[r.kind]||RK.danger)[2]+'"/></svg>';
+    e.setAttribute("aria-label",(RK[r.kind]||RK.danger)[0]);
+    e.onclick=ev=>{ev.stopPropagation();repPopup(r)};
+    pubMk[r.id]=new maplibregl.Marker({element:e}).setLngLat([r.lng,r.lat]).addTo(map)}
+  for(const id in pubMk)if(!keep.has(id)){pubMk[id].remove();delete pubMk[id]}
+}
+function repPopup(r){
+  const box=el("div"),n=el("div","pp-n",(RK[r.kind]||RK.danger)[0]),k=el("div","pp-k","Signalé "+ago(r.created_at)+(r.ups?" · confirmé "+r.ups+" fois":""));
+  const q=el("div","pp-o","Toujours là ?"),b=el("div","pp-b");
+  const y=el("button","go","Oui"),no=el("button",null,"Non");
+  y.onclick=()=>{vote(r,true);pp.remove()};no.onclick=()=>{vote(r,false);pp.remove()};
+  if(voted.has(r.id)){q.textContent="Merci, tu as déjà répondu."}else b.append(y,no);
+  box.append(n,k,q,b);poiPop?.remove();const pp=new maplibregl.Popup({className:"poip",offset:18}).setLngLat([r.lng,r.lat]).setDOMContent(box).addTo(map);poiPop=pp;
+}
+async function vote(r,up){
+  if(!sb||!user){toast("Connecte-toi pour répondre");return}
+  voted.add(r.id);try{localStorage.setItem("blip-voted",JSON.stringify([...voted].slice(-300)))}catch(e){}
+  const {error}=await sb.from("report_votes").insert({report_id:r.id,up});
+  if(error){toast(/propre/.test(error.message)?"C'est ton propre signalement":/expir/.test(error.message)?"Ce signalement a déjà disparu":"Réponse pas enregistrée");return}
+  toast(up?"Merci, c'est confirmé":"Merci, c'est noté");
+  if(!up){r.downs++;if(r.downs>=2&&r.downs>r.ups){pubReps=pubReps.filter(x=>x.id!==r.id);drawReps()}}else r.ups++;
+}
+async function pubReport(kind,ll){
+  ll=ll||pos;if(!ll)return "Erreur : je n'ai pas ta position";
+  if(!sb||!user){myRep.unshift({k:kind==="danger"||kind==="accident"?"danger":"info",n:(RK[kind]||RK.danger)[0],ll:[+ll[0].toFixed(6),+ll[1].toFixed(6)],t:Date.now()});drawRep();return (RK[kind]||RK.danger)[0]+" placé sur ta carte. Connecte-toi pour le partager avec tout le monde."}
+  const {data,error}=await sb.from("reports").insert({kind,lng:+ll[0].toFixed(6),lat:+ll[1].toFixed(6)}).select("id,kind,lng,lat,created_at,expires_at,ups,downs").single();
+  if(error){
+    const m=String(error.message).match(/DUP:([0-9a-f-]{36})/);
+    if(m){const r=pubReps.find(x=>x.id===m[1]);if(r&&!voted.has(r.id))await vote(r,true);return "C'est déjà signalé, je l'ai confirmé."}
+    return "Erreur : "+error.message.replace(/^.*?: /,"");
+  }
+  pubReps.push(data);drawReps();return (RK[kind]||RK.danger)[0]+" signalé à tout le monde. Plus 5 points.";
+}
+function openRep(){
+  const g=$("repGrid");g.innerHTML="";
+  for(const k in RK){const b=el("button","rk");b.append(rkIcon(k),el("span",null,RK[k][0]));b.onclick=async()=>{closeRep();const t=await pubReport(k);toast(t)};g.append(b)}
+  const p=el("button","rk"),pi=el("i",null,"P");pi.style.background="linear-gradient(90deg,#2f5fd0 50%,#e5354f 50%)";pi.style.font="800 18px Inter,sans-serif";
+  p.append(pi,el("span",null,"Police (amis)"));p.onclick=async()=>{closeRep();toast(await report("police","Police ici",user?"tous":""))};g.append(p);
+  $("repSheet").classList.remove("hide");
+}
+function closeRep(){$("repSheet").classList.add("hide")}
+$("bRep").onclick=()=>{if(!pos){toast("Il me faut ta position");return}openRep()};$("repX").onclick=closeRep;
+map.on("moveend",()=>loadReps());
+setInterval(()=>{drawReps();loadReps()},60000);
+function repStart(){
+  loadReps(true);
+  if(repChan)sb.removeChannel(repChan);
+  repChan=sb.channel("reports").on("postgres_changes",{event:"INSERT",schema:"public",table:"reports"},p=>{const r=p.new;if(!pubReps.find(x=>x.id===r.id)){pubReps.push(r);drawReps()}}).subscribe();
+}
+// alertes à l'approche + « toujours là ? » après le passage
+function repAhead(cd){
+  if(!R||!pubReps.length)return;
+  R.repSaid=R.repSaid||{};
+  for(const r of pubReps){
+    if(!r._at||r._R!==R){let bi=-1,bd=1e9;for(let i=0;i<R.coords.length;i+=2){const d=dist(R.coords[i],[r.lng,r.lat]);if(d<bd){bd=d;bi=i}}r._R=R;r._at=bd<45?R.cum[bi]:null}
+    if(r._at==null)continue;
+    const ahead=r._at-cd,nm=(RK[r.kind]||RK.danger)[0];
+    if(ahead>80&&ahead<=700&&!R.repSaid[r.id]){R.repSaid[r.id]=1;const t=nm+" signalé dans "+sayDist(ahead)+".";toast(t);if(cfg.jamVoice)sayQ(t)}
+    if(ahead<-40&&ahead>-400&&R.repSaid[r.id]===1&&!voted.has(r.id)&&r.kind!=="travaux"){R.repSaid[r.id]=2;askStill(r)}
+  }
+}
+function askStill(r){
+  stillFor=r;$("stillT").textContent=(RK[r.kind]||RK.danger)[0]+" toujours là ?";$("stillQ").classList.remove("hide");
+  clearTimeout(askStill.t);askStill.t=setTimeout(()=>$("stillQ").classList.add("hide"),12000);
+}
+$("stillY").onclick=()=>{$("stillQ").classList.add("hide");if(stillFor)vote(stillFor,true)};
+$("stillN").onclick=()=>{$("stillQ").classList.add("hide");if(stillFor)vote(stillFor,false)};
 function drawMsgMarkers(){
   Object.values(msgMk).forEach(m=>m.remove());msgMk={};
   const lim=Date.now()-3*3600e3;
@@ -1491,6 +1604,8 @@ function renderHub(){
     return;
   }
   const head=el("div","hsec","Ton pseudo : "+me.pseudo);B.append(head);
+  const pts=el("p",null,"Points : …");B.append(pts);
+  sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data?"⭐ "+data.points+" points · "+data.reports+" signalements · confirmés "+data.confirmed+" fois":"⭐ 0 point : signale un incident pour en gagner"});
   B.append(el("div","hsec","Ajouter un ami"));
   const f=el("form","hin"),i=el("input");i.placeholder="Pseudo de ton pote";i.autocomplete="off";const b=el("button","hbtn p","Ajouter");f.append(i,b);B.append(f);
   f.onsubmit=async e=>{e.preventDefault();const p=i.value.trim();if(!p)return;
@@ -1638,7 +1753,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797612088";
+const APP_VER="1797612324";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
