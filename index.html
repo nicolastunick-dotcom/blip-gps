@@ -308,7 +308,7 @@ const P={
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
 if(!P[theme])theme="neon";
-const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
+const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,luciaPro:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
 let cfg={...CFG_DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem("blip-cfg")||"{}"))}catch(e){}
 const autoTheme=()=>{const h=new Date().getHours();return h>=7&&h<19?"jour":"neon"};
 theme=cfg.mapStyle==="auto"?autoTheme():(P[cfg.mapStyle]?cfg.mapStyle:"neon");
@@ -1018,7 +1018,10 @@ function showFavs(){
 // ---------- Commandes (voix ou texte) ----------
 let agentOn=false,last="";
 function say(t){last=t;if(!agentOn)speak(t)}
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}}
+let frVoice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^fr/i.test(x.lang));frVoice=v.find(x=>/audrey|am[eé]lie|marie|aur[eé]lie/i.test(x.name)&&/premium|enhanced|am[eé]lior/i.test(x.name))||v.find(x=>/audrey|am[eé]lie|marie/i.test(x.name))||v.find(x=>x.lang==="fr-FR")||v[0]||null}catch(e){}}
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+function speak(t){try{speechSynthesis.cancel();t=String(t).replace(/^Erreur ?: ?/,"").replace(/^Point placé : /,"C'est bon, point placé sur ");const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";if(frVoice)u.voice=frVoice;u.rate=1.04;speechSynthesis.speak(u)}catch(e){}}
 const CATS=[
   {w:["banque","banques","distributeur","dab","retirer","liquide"],q:'["amenity"~"^(bank|atm)$"]',n:"banque"},
   {w:["essence","station","carburant","gasoil","diesel","plein","station service"],q:'["amenity"="fuel"]',n:"station-service"},
@@ -1099,6 +1102,79 @@ function listen(){
   r.onerror=e=>toast(e.error==="not-allowed"||e.error==="service-not-allowed"?"Micro refusé : autorise-le, ou utilise le micro du clavier":"Je n'ai pas compris, réessaie");
   r.onend=()=>$("bMic").classList.remove("on");
   try{r.start()}catch(e){$("bMic").classList.remove("on")}
+}
+
+// ---------- Lucia : commandes gratuites d'abord, IA premium seulement si besoin ----------
+function luciaSay(t){toast(t);speak(t)}
+const afterSpeech=fn=>{const w=()=>{try{if(speechSynthesis.speaking){setTimeout(w,400);return}}catch(e){}fn()};setTimeout(w,500)};
+function luciaListen(){
+  if(!SR){toast("Vocal indisponible ici");return}
+  const r=new SR();r.lang="fr-FR";r.interimResults=false;r.maxAlternatives=1;let got=false;
+  $("bMic").classList.add("on");beep();toast("Lucia t'écoute…");
+  r.onresult=e=>{got=true;const t=e.results[0][0].transcript;toast("« "+t+" »");lucia(t)};
+  r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed")toast("Micro refusé : autorise-le dans Réglages")};
+  r.onend=()=>{$("bMic").classList.remove("on");if(!got&&wakeOn)setTimeout(runWake,600)};
+  try{r.start()}catch(e){$("bMic").classList.remove("on")}
+}
+function remainText(){
+  if(!R)return "Aucun trajet en cours.";
+  const tr=ttInfo&&ttInfo.time?ttInfo:null;
+  if(nav)return "Il reste "+$("etat").textContent.replace("min"," minutes").replace(/\bh\b/," heure")+" et "+$("etad").textContent.replace("km"," kilomètres")+", arrivée vers "+$("etaa").textContent+".";
+  const t=tr?tr.time:R.dur;return "Trajet de "+fmtD(R.dist).replace("km"," kilomètres")+", environ "+fmtT(t).replace("min"," minutes")+(tr&&tr.delay>=60?", bouchons compris":"")+".";
+}
+async function luciaLocal(raw){
+  const s=norm(raw);if(!s)return false;
+  // merci / fin
+  if(/^(merci|c est bon|ok merci|ca marche|parfait|super)\b/.test(s)&&s.split(" ").length<=4){luciaSay(["Avec plaisir.","De rien, bonne route.","Pas de souci."][Math.floor(Math.random()*3)]);return true}
+  // arrêter / effacer
+  if(/\b(arrete|stoppe|coupe|quitte)\b.*\b(navigation|guidage|gps|nav)\b/.test(s)){if(nav)stopNav();luciaSay("Navigation arrêtée.");return true}
+  if(/\b(efface|supprime|enleve|annule)\b.*\b(point|itineraire|destination|trajet)\b/.test(s)){clearDest();luciaSay("C'est effacé.");return true}
+  // infos trajet
+  if(/\b(on arrive quand|heure d arrivee|combien de temps|c est (encore )?loin|il reste combien|reste combien|on est loin)\b/.test(s)){luciaSay(remainText());return true}
+  if(/\b(je roule a combien|ma vitesse|limitation|vitesse (max|maximale|autorisee))\b/.test(s)){
+    luciaSay((nav?"Tu roules à "+spU(curSpeed||0)+" "+spLab()+". ":"")+(curLim?"Ici c'est limité à "+kmhU(curLim)+".":"Je ne connais pas la limitation ici."));return true}
+  if(/\b(trafic|bouchons?|embouteillages?|circulation)\b/.test(s)&&/\b(sur (la route|le trajet|mon trajet)|du trafic|des bouchons|beaucoup|comment est|ca roule|y a t il|est ce qu)\b/.test(s)&&!/\b(ici|signale)\b/.test(s)){
+    if(!R){luciaSay("Mets d'abord une destination, et je te dis.");return true}
+    if(!ttInfo){luciaSay("Je n'ai pas encore les infos trafic pour ce trajet.");return true}
+    const sh=(R.jams||[]).some(x=>x.lvl===4);
+    luciaSay(sh?"Attention, il y a une route fermée sur le trajet.":ttInfo.delay>=60?"Oui, ça bouchonne : environ "+Math.round(ttInfo.delay/60)+" minutes de perdues.":"Non, ça roule bien.");return true}
+  // messages
+  if(/\b(lis|lire|j ai des|nouveaux?|des) (mes )?messages?\b/.test(s)){luciaSay(String(await readMsgsForAgent()).replace(/[«»]/g,""));return true}
+  const msg=s.match(/\b(?:previens|dis a|envoie (?:un message )?a|ecris a)\s+(.+?)\s+(?:que|qu)\s+(.+)$/);
+  if(msg&&!/\b(police|flics?|keufs?|gendarmes?|controle|radar|danger|accident)\b/.test(msg[2])){luciaSay(String(await sendMsgTo(msg[1],msg[2])).replace(/^Erreur ?: ?/,""));return true}
+  // choix d'itinéraire sur le trajet déjà posé
+  const md=/\b(le|la) plus (court|courte)\b/.test(s)?"short":/\b(le|la) plus rapide\b/.test(s)?"fast":/\bsans (peage|autoroute|ferry)/.test(s)?"pref":"";
+  const destPart=s.match(/\b(?:pour aller|pour me rendre|aller|jusqu|jusqu a|vers|direction)\s+(?:a |au |aux |chez |en )?(.+)$/);
+  if(md&&!destPart&&!OPTS.length&&s.split(" ").length<=5){luciaSay("Dis-moi d'abord où tu vas.");return true}
+  if(md&&!destPart&&OPTS.length){
+    const o=OPTS.find(x=>x.k===md||x.k2===md);
+    if(!o){luciaSay("Ce trajet-là n'existe pas ici. "+optsText());return true}
+    useOpt(o,!nav);luciaSay("C'est parti pour "+o.lab.toLowerCase()+" : "+fmtD(o.rt.distance).replace("km"," kilomètres")+", "+fmtT(o.rt.duration).replace("min"," minutes")+".");return true}
+  // lancer la navigation
+  if(/^(go|c est parti|on y va|en route|lance|demarre)\b/.test(s)&&s.split(" ").length<=4){if(!R){luciaSay("Il me faut d'abord une destination.");return true}if(fake)startSim();startNav();luciaSay("C'est parti.");return true}
+  // signalements, enregistrements, destinations : moteur de commandes existant
+  const isDest=destPart||/\b(emmene|amene|guide|conduis|mets (moi )?un point|place un point|trouve|ou est|plus proche|itineraire|chemin|enregistre|sauvegarde|memorise|police|flics?|keufs?|controle|radar|danger|accident)\b/.test(s);
+  let q=s.split(" ");while(q.length>1&&FILL.has(q[0]))q.shift();q=q.join(" ");
+  const cat=CATS.some(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")))&&q.split(" ").length<=4;
+  // un nom de lieu dit tout seul (« Carrefour Market de Guise », « Saint-Quentin »)
+  const CHAT=/\b(tu|t|te|toi|ton|ta|tes|je|j|moi|me|m|on|nous|vous|salut|bonjour|bonsoir|coucou|ca va|quoi|pourquoi|comment|qui|quand|combien|raconte|blague|histoire|penses|aimes|sais|peux|veux|est ce|c est|il fait|meteo|musique|chanson|hello|yo|wesh)\b/;
+  const bare=!/\?\s*$/.test(raw)&&s.split(" ").length<=6&&!CHAT.test(s);
+  if(isDest||findFav(q)||cat||bare){
+    if(md)wantMode=md;
+    const r=await command(destPart?destPart[1]:raw);wantMode="";
+    if(R&&!/^Erreur/.test(r||"")&&md){const o=OPTS.find(x=>x.k===md||x.k2===md);if(o)speak("Le "+(md==="short"?"plus court":md==="fast"?"plus rapide":"trajet selon tes réglages")+" : "+fmtD(o.rt.distance).replace("km"," kilomètres")+", "+fmtT(o.rt.duration).replace("min"," minutes")+".")}
+    return true;
+  }
+  return false;
+}
+async function lucia(text){
+  text=String(text||"").trim();
+  if(!text){luciaListen();return}
+  let handled=false;try{handled=await luciaLocal(text)}catch(e){console.warn(e)}
+  if(handled){if(wakeOn)afterSpeech(()=>runWake());return}
+  if(cfg.luciaPro){startAgent(text);return}
+  luciaSay("Je n'ai pas compris. Demande-moi un trajet, le plus court, si ça bouchonne, ou de prévenir un ami.");
+  if(wakeOn)afterSpeech(()=>runWake());
 }
 
 // ---------- Copilote vocal ElevenLabs ----------
@@ -1200,14 +1276,14 @@ function runWake(){
       const t=norm(e.results[i][0].transcript),m=t.match(WAKE);
       if(!m&&e.results[i].isFinal&&t.split(" ").length>=3&&INTENT.test(t)){
         r.onend=null;wakeRec=null;try{r.abort()}catch(x){}
-        setTimeout(()=>startAgent(e.results[i][0].transcript.trim()),250);return;
+        setTimeout(()=>lucia(e.results[i][0].transcript.trim()),250);return;
       }
       if(m){
         const rest=t.slice(m.index+m[0].length).trim();
         // phrase complète : on attend la fin si la commande suit encore
         if(!e.results[i].isFinal&&rest.length<3)continue;
         r.onend=null;wakeRec=null;try{r.abort()}catch(x){}
-        setTimeout(()=>startAgent(rest),250);return;
+        setTimeout(()=>lucia(rest),250);return;
       }
     }
   };
@@ -1527,6 +1603,7 @@ function setMap(){page("Affichage de la carte",B=>{
 })}
 function setVoice(){page("Voix et son",B=>{
   B.append(group(
+    swRow("v","Lucia premium","Discussion libre avec l'IA (consomme des minutes). Sinon : commandes gratuites","luciaPro"),
     swRow("v","Guidage vocal","Annonce les directions","voice"),
     swRow("v","Alertes bouchons à voix haute","« Dans 300 mètres, bouchon… »","jamVoice"),
     swRow("v","Alertes virages à voix haute","« Attention, virage serré… »","curveVoice"),
@@ -1561,12 +1638,12 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797611678";
+const APP_VER="1797612088";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
 // ---------- Boutons ----------
-$("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}startAgent()}};
+$("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}lucia("")}};
 $("bFav").onclick=showFavs;
 $("bWake").onclick=()=>{if(wakeOn)stopWake();else startWake()};
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
