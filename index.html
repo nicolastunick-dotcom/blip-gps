@@ -47,6 +47,11 @@ svg{display:block}
 #side button+button{border-top:1px solid var(--line)}
 #side svg{width:21px;height:21px}
 #bWake.agent{background:var(--acc)}
+#side.closed>button:not(#bMenu){display:none}
+#side.closed #bMenu{border-radius:18px}
+#bMenu{position:relative}#side:not(.closed) #bMenu svg{transform:rotate(90deg);transition:transform .2s}
+#menuBadge{position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#ff2d55;box-shadow:0 0 0 2px #0b0b12}
+#bMenu.wake::after{content:"";position:absolute;bottom:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
 #repSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:22px;padding:14px 14px 10px;z-index:30}
 .rs-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rs-h b{font-size:20px}.rs-h button{width:36px;height:36px;font-size:18px;color:#fff}
 #repGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -193,14 +198,18 @@ body.nav #set{top:calc(env(safe-area-inset-top) + 112px)}
 #lim{width:44px;height:44px;flex:none;border-radius:50%;background:#fff;border:5px solid #e5354f;display:grid;place-items:center;margin-left:-4px}
 #lim b{color:#111;font:800 15px/1 Inter,sans-serif}
 #spdb small{display:block;font-size:9px;color:var(--mute)}
-#eta .st{flex:1;text-align:center}
-#eta .st b{display:block;font:700 19px/1.1 Oswald,Impact,sans-serif;white-space:nowrap}
+#eta{gap:6px}
+#eta .st{flex:1 1 0;min-width:0;text-align:center;overflow:hidden}
+#eta .st b{display:block;font:700 clamp(13px,4.6vw,19px)/1.1 Oswald,Impact,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#eta .st b.sm{font-size:clamp(10px,3.2vw,14px);letter-spacing:-.2px}
 #eta .st span{font-size:11px;color:var(--mute)}
 #quit{width:50px;height:50px;flex:none;border-radius:50%;background:#e5354f;display:grid;place-items:center}
 #quit svg{width:20px;height:20px}
 body.nav #bFav,body.nav #bMe,body.nav #bTheme,body.nav #bAcc{display:none}
 body.nav #hub{top:calc(env(safe-area-inset-top) + 112px)}
-body.nav #side{top:calc(env(safe-area-inset-top) + 112px)}
+body.nav #side{top:auto;bottom:calc(env(safe-area-inset-bottom) + 178px);flex-direction:column-reverse}
+body.nav #side button{height:44px}
+body.nav #side button+button{border-top:none;border-bottom:1px solid var(--line)}
 
 #toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
 body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
@@ -224,7 +233,11 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 </div>
 <div id="res" class="ui glass hide"></div>
 
-<div id="side" class="ui glass">
+<div id="side" class="ui glass closed">
+  <button id="bMenu" aria-label="Ouvrir le menu" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+    <span id="menuBadge" class="hide"></span>
+  </button>
   <button id="bRep" aria-label="Signaler un incident">
     <svg viewBox="0 0 24 24"><path d="M12 2.8 22.5 21h-21z" fill="#ff9a1f"/><path d="M11 9h2v6h-2zm0 7.6h2v2h-2z" fill="#1a0f2e"/></svg>
   </button>
@@ -961,7 +974,8 @@ function progress(){
   else $("spdb").classList.remove("over");
   const rem=Math.max(0,R.len-cd),t=(ttInfo&&ttInfo.time&&R===ttInfo._R?ttInfo.time:R.dur)*rem/R.len;
   if(rem<900&&rem>150&&!R.warned.park){R.warned.park=1;toast("Tu arrives bientôt. Besoin d'un parking ? Dis « Lucia, parking »")}
-  $("etat").textContent=fmtT(t);$("etad").textContent=fmtD(rem);$("etaa").textContent=hhmm(t);
+  $("etat").textContent=fmtT(t);$("etad").textContent=rem>=100000?Math.round(rem/1000)+" km":fmtD(rem);$("etaa").textContent=hhmm(t);
+  ["etat","etad","etaa"].forEach(id=>$(id).classList.toggle("sm",$(id).textContent.length>6));
   if(dist(pos,dest)<25||rem<20){
     $("idist").textContent="Arrivé";$("iang").textContent="";$("itxt").textContent="Tu es à destination.";$("instr").classList.remove("warn");stopSim();
     if(!R.warned.end){R.warned.end=1;if(!agentOn&&cfg.voice)speak("Tu es arrivé")}
@@ -1509,7 +1523,7 @@ async function loadMsgs(){
   const {data}=await sb.from("messages").select("*").order("created_at",{ascending:false}).limit(150);
   msgs=data||[];drawMsgMarkers();badge();
 }
-function badge(){const n=msgs.filter(m=>m.recipient===user?.id&&!m.read_at).length;$("hubBadge").textContent=n;$("hubBadge").classList.toggle("hide",!n)}
+function badge(){const n=msgs.filter(m=>m.recipient===user?.id&&!m.read_at).length;$("hubBadge").textContent=n;$("hubBadge").classList.toggle("hide",!n);$("menuBadge").classList.toggle("hide",!n)}
 // ---------- Petite fiche avec boutons (remplace confirm, qui ne marche pas toujours en appli) ----------
 function miniPop(ll,title,sub,btns){
   const box=el("div"),b=el("div","pp-b");box.append(el("div","pp-n",title));if(sub)box.append(el("div","pp-k",sub));
@@ -2012,7 +2026,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797613526";
+const APP_VER="1797614210";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
@@ -2024,7 +2038,13 @@ $("bMic").addEventListener("touchmove",()=>clearTimeout(micLP),{passive:true});
 $("bMic").addEventListener("contextmenu",e=>e.preventDefault());
 $("bMic").onclick=()=>{if(micLPd){micLPd=false;return}if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}lucia("")}};
 $("bFav").onclick=showFavs;
-$("bWake").onclick=()=>{ttsUnlock();if(wakeOn)stopWake();else startWake()};
+$("bWake").onclick=()=>{ttsUnlock();if(wakeOn)stopWake();else startWake();$("bMenu").classList.toggle("wake",wakeOn)};
+// menu latéral repliable
+let menuT=null;
+function menuOpen(o){$("side").classList.toggle("closed",!o);$("bMenu").setAttribute("aria-expanded",o?"true":"false");clearTimeout(menuT);if(o)menuT=setTimeout(()=>menuOpen(false),8000)}
+$("bMenu").onclick=()=>menuOpen($("side").classList.contains("closed"));
+$("side").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="bMenu")setTimeout(()=>menuOpen(false),250)});
+map.on("dragstart",()=>menuOpen(false));
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
 $("nb").addEventListener("submit",e=>{e.preventDefault();const v=$("nbi").value.trim();if(!v||!dest)return;addFav(v,dest);destName=v;$("ct").textContent=v;$("nb").classList.add("hide");$("nbi").blur()});
 $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
