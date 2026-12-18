@@ -69,6 +69,15 @@ svg{display:block}
 #chips span{font-size:12px;color:var(--mute)}
 #crow{display:flex;gap:8px;margin-top:12px}
 #opts{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.maplibregl-popup.poip .maplibregl-popup-content{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:14px 16px;color:#fff;min-width:230px;max-width:290px;box-shadow:0 8px 30px #0008}
+.maplibregl-popup.poip .maplibregl-popup-tip{border-top-color:rgba(14,8,32,.78);border-bottom-color:rgba(14,8,32,.78)}
+.maplibregl-popup.poip .maplibregl-popup-close-button{color:#fff;font-size:20px;right:6px;top:4px}
+.pp-n{font:700 17px/1.2 Oswald,Impact,sans-serif;padding-right:18px}
+.pp-k{font-size:12px;color:var(--cy);margin-top:2px}
+.pp-o{font-size:13px;font-weight:600;margin-top:10px}.pp-o.op{color:#3ddc84}.pp-o.cl{color:#ff5a6e}
+.pp-h{font-size:12px;color:var(--mute);margin-top:4px;line-height:1.45}
+.pp-b{display:flex;gap:8px;margin-top:12px}.pp-b a,.pp-b button{flex:1;text-align:center;padding:9px 6px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);color:#fff;font:600 13px Inter,sans-serif;text-decoration:none}
+.pp-b .go{background:var(--acc);border-color:var(--acc)}
 .opt{flex:1 0 30%;text-align:left;padding:8px 10px;border-radius:14px;background:var(--glass2);border:1px solid var(--line)}
 .opt.on{border-color:var(--cy);background:rgba(34,242,255,.12)}
 .opt span{display:block;font-size:11px;color:var(--mute);white-space:nowrap}.opt.on span{color:var(--cy)}
@@ -614,8 +623,65 @@ function unfollow(e){if(e&&e.originalEvent&&follow){follow=false;gpsDot();recBtn
 function recBtn(){$("bRec").classList.toggle("hide",follow||!pos)}
 function gpsDot(){const ok=Date.now()-lastFix<15000;const b=$("bMe");b.style.boxShadow=follow&&ok?"inset 0 0 0 2px var(--cy)":"none";b.querySelector("path").setAttribute("fill",ok?"#22f2ff":"none")}
 setInterval(gpsDot,5000);
+// ---------- Appui long sur un lieu : fiche (nom, type, horaires) ----------
+let lpAt=0,lpT=null,lpXY=null,poiPop=null,lpFired=false;
+const SUBFR={bank:"Banque",atm:"Distributeur",bureau_de_change:"Bureau de change",clothes:"Magasin de vêtements",boutique:"Boutique de mode",second_hand:"Friperie",shoes:"Magasin de chaussures",jewelry:"Bijouterie",watches:"Horlogerie",supermarket:"Supermarché",convenience:"Supérette",greengrocer:"Primeur",deli:"Épicerie fine",bakery:"Boulangerie",pastry:"Pâtisserie",confectionery:"Confiserie",butcher:"Boucherie",seafood:"Poissonnerie",alcohol:"Cave à alcools",wine:"Caviste",florist:"Fleuriste",garden_centre:"Jardinerie",mobile_phone:"Téléphonie",electronics:"Électronique",computer:"Informatique",furniture:"Magasin de meubles",hardware:"Quincaillerie",doityourself:"Bricolage",hairdresser:"Coiffeur",beauty:"Institut de beauté",cosmetics:"Cosmétiques",gift:"Cadeaux",books:"Librairie",toys:"Jouets",sports:"Magasin de sport",department_store:"Grand magasin",mall:"Centre commercial",optician:"Opticien",pet:"Animalerie",tobacco:"Bureau de tabac",newsagent:"Presse",restaurant:"Restaurant",fast_food:"Restauration rapide",cafe:"Café",bar:"Bar",pub:"Pub",biergarten:"Brasserie",ice_cream:"Glacier",fuel:"Station-service",charging_station:"Borne de recharge",parking:"Parking",parking_entrance:"Entrée de parking",car_repair:"Garage",tyres:"Pneus",car_parts:"Pièces auto",car_wash:"Lavage auto",car:"Concession auto",motorcycle:"Concession moto",hospital:"Hôpital",clinic:"Clinique",doctors:"Médecin",veterinary:"Vétérinaire",dentist:"Dentiste",pharmacy:"Pharmacie",police:"Police",fire_station:"Pompiers",post_office:"Bureau de poste",hotel:"Hôtel",motel:"Motel",guest_house:"Chambre d'hôtes",hostel:"Auberge de jeunesse",camp_site:"Camping",cinema:"Cinéma",theatre:"Théâtre",museum:"Musée",gallery:"Galerie d'art",castle:"Château",attraction:"Attraction",monument:"Monument",zoo:"Zoo",viewpoint:"Point de vue",nightclub:"Boîte de nuit",stadium:"Stade",pitch:"Terrain de sport",sports_centre:"Centre sportif",swimming_pool:"Piscine",fitness_centre:"Salle de sport",golf_course:"Golf",school:"École",college:"Lycée",university:"Université",kindergarten:"Maternelle",library:"Bibliothèque",bus_stop:"Arrêt de bus",bus_station:"Gare routière",station:"Gare",tram_stop:"Arrêt de tram",bicycle:"Magasin de vélos",bicycle_rental:"Location de vélos",laundry:"Laverie",dry_cleaning:"Pressing",townhall:"Mairie"};
+const OHDAY={Mo:"lun.",Tu:"mar.",We:"mer.",Th:"jeu.",Fr:"ven.",Sa:"sam.",Su:"dim.",PH:"fériés",off:"fermé"};
+let OHlib=null;
+async function ohInfo(v){
+  const out={lines:v.split(/\s*;\s*/).map(x=>x.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off)\b/g,m=>OHDAY[m]).replace(/24\/7/,"24 h/24, 7 j/7")),open:null,next:null};
+  try{
+    OHlib=OHlib||(await import("https://cdn.jsdelivr.net/npm/opening_hours@3.16.0/+esm")).default;
+    const o=new OHlib(v,{address:{country_code:"fr"}}),now=new Date();
+    out.open=o.getState(now);out.next=o.getNextChange(now);
+    try{out.lines=o.prettifyValue({conf:{locale:"fr"}}).split(/\s*;\s*/)}catch(e){}
+  }catch(e){}
+  return out;
+}
+async function osmTags(f,ll){
+  const n=f.properties.name;if(!n)return null;
+  const q='[out:json][timeout:12];nwr(around:60,'+ll[1].toFixed(6)+','+ll[0].toFixed(6)+')["name"="'+n.replace(/["\\]/g,"")+'"];out tags 1;';
+  try{const j=await (await fetch("https://overpass-api.de/api/interpreter",{method:"POST",body:"data="+encodeURIComponent(q)})).json();return j.elements?.[0]?.tags||null}catch(e){return null}
+}
+async function poiCard(pt){
+  const fs=map.queryRenderedFeatures([[pt.x-14,pt.y-14],[pt.x+14,pt.y+14]],{layers:["poi"]});
+  if(!fs.length)return false;
+  const f=fs[0],p=f.properties,ll=f.geometry.coordinates.slice(0,2);
+  const name=p.name||p["name:fr"]||p["name:latin"]||SUBFR[p.subclass]||"Lieu";
+  const kind=SUBFR[p.subclass]||SUBFR[p.class]||(p.subclass||p.class||"").replace(/_/g," ");
+  const box=el("div"),nEl=el("div","pp-n",name),kEl=el("div","pp-k",kind),oEl=el("div","pp-o","Recherche des horaires…"),hEl=el("div","pp-h"),bEl=el("div","pp-b");
+  const go=el("button","go","Y aller");go.onclick=()=>{poiPop?.remove();if(!pos){toast("Il me faut ta position d'abord");return}setDest(ll,name)};
+  bEl.append(go);box.append(nEl,kEl,oEl,hEl,bEl);
+  poiPop?.remove();poiPop=new maplibregl.Popup({className:"poip",offset:16,maxWidth:"300px"}).setLngLat(ll).setDOMContent(box).addTo(map);
+  if(navigator.vibrate)navigator.vibrate(15);
+  const t=await osmTags(f,ll);
+  if(!t){oEl.textContent="Horaires non renseignés";oEl.className="pp-o";return true}
+  if(t.brand&&t.brand!==name)kEl.textContent=kind+" · "+t.brand;
+  if(t.cuisine)kEl.textContent+=" · "+t.cuisine.split(";")[0].replace(/_/g," ");
+  if(t.opening_hours){
+    const h=await ohInfo(t.opening_hours);
+    if(h.open===null){oEl.textContent="Horaires";oEl.className="pp-o"}
+    else{const nx=h.next?" · "+(h.open?"ferme":"ouvre")+" "+(h.next.toDateString()===new Date().toDateString()?"à ":h.next.toLocaleDateString("fr-FR",{weekday:"long"})+" à ")+h.next.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"";
+      oEl.textContent=(h.open?"Ouvert":"Fermé")+nx;oEl.className="pp-o "+(h.open?"op":"cl")}
+    hEl.textContent="";h.lines.slice(0,7).forEach(x=>hEl.append(el("div",null,x)));
+  }else{oEl.textContent="Horaires non renseignés";oEl.className="pp-o"}
+  const tel=t.phone||t["contact:phone"],web=t.website||t["contact:website"];
+  if(tel){const a=el("a",null,"Appeler");a.href="tel:"+tel.replace(/[^+\d]/g,"");bEl.append(a)}
+  if(web&&/^https?:\/\//.test(web)){const a=el("a",null,"Site");a.href=web;a.target="_blank";a.rel="noopener";bEl.append(a)}
+  return true;
+}
+const cv=map.getCanvasContainer();
+cv.addEventListener("touchstart",e=>{
+  clearTimeout(lpT);lpFired=false;if(e.touches.length!==1)return;
+  const r=cv.getBoundingClientRect(),t=e.touches[0];lpXY={x:t.clientX-r.left,y:t.clientY-r.top};
+  lpT=setTimeout(async()=>{lpFired=true;lpAt=Date.now();if(!await poiCard(lpXY)){lpFired=false;lpAt=0}},480);
+},{passive:true});
+cv.addEventListener("touchmove",e=>{if(!lpXY)return;const r=cv.getBoundingClientRect(),t=e.touches[0];if(Math.hypot(t.clientX-r.left-lpXY.x,t.clientY-r.top-lpXY.y)>10)clearTimeout(lpT)},{passive:true});
+cv.addEventListener("touchend",()=>{clearTimeout(lpT);if(lpFired)lpAt=Date.now()},{passive:true});
+cv.addEventListener("touchcancel",()=>clearTimeout(lpT),{passive:true});
+map.on("contextmenu",async e=>{lpAt=Date.now();await poiCard(e.point)});
 map.on("click",e=>{
-  if(nav)return;
+  if(nav||Date.now()-lpAt<800)return;
   const ll=[e.lngLat.lng,e.lngLat.lat];
   if(!pos){fake=true;onPos(ll,null,null);toast("Position placée. Touche ta destination.");return}
   setDest(ll,"");
@@ -1464,7 +1530,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797610805";
+const APP_VER="1797611502";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
