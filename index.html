@@ -390,9 +390,24 @@ b,strong{font-weight:700}
 #eta .st b{font:800 clamp(13px,4.2vw,17px)/1.15 var(--fb);letter-spacing:-.02em}
 #eta .st b.sm{font-size:clamp(10px,3.2vw,13px)}
 #eta .st span{font-size:10.5px}
+/* ===== Écran d'ouverture animé ===== */
+#splash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+ background:radial-gradient(90% 60% at 50% 60%,#3a1170 0%,#170a30 55%,#0b0418 100%);transition:opacity .45s ease,transform .45s ease}
+#splash.out{opacity:0;transform:scale(1.06);pointer-events:none}
+#splash .sl{position:relative;width:132px;height:132px;border-radius:30px;overflow:hidden;animation:spPop .75s cubic-bezier(.2,1.6,.4,1) both,spGlow 1.6s ease-in-out .7s infinite alternate}
+#splash .sl img{width:100%;height:100%;display:block}
+#splash .sl::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:spShine 1s ease .55s forwards}
+#splash b{font:700 40px/1 'Space Grotesk',sans-serif;letter-spacing:12px;margin-right:-12px;color:#fff;text-shadow:0 0 14px #ff3fb4,0 0 34px #ff3fb4;animation:spUp .6s ease .35s both}
+#splash i{width:0;height:3px;border-radius:3px;background:#22f2ff;box-shadow:0 0 12px #22f2ff;animation:spLine .7s ease .6s forwards}
+@keyframes spPop{from{transform:scale(.3) rotate(-14deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes spGlow{from{box-shadow:0 0 24px #ff3fb455}to{box-shadow:0 0 60px #ff3fb4aa}}
+@keyframes spShine{to{transform:translateX(120%)}}
+@keyframes spUp{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes spLine{to{width:120px}}
 </style>
 </head>
 <body>
+<div id="splash"><div class="sl"><img src="icon-512.png" alt=""></div><b>BLIP</b><i></i></div>
 <div id="map"></div>
 
 <div id="top" class="ui">
@@ -744,7 +759,8 @@ function style(p){
 
 // ---------- Carte ----------
 document.documentElement.style.setProperty("--acc",P[theme].acc);
-const map=new maplibregl.Map({container:"map",style:style(P[theme]),center:[2.3522,48.8566],zoom:13,attributionControl:{compact:true}});
+let LAST=null;try{LAST=JSON.parse(localStorage.getItem("blip-last")||"null")}catch(e){}
+const map=new maplibregl.Map({container:"map",style:style(P[theme]),center:LAST||[2.3522,48.8566],zoom:LAST?16.6:13,pitch:LAST&&cfg.view3d?50:0,attributionControl:{compact:true}});
 const EMPTY={type:"FeatureCollection",features:[]};
 let routeGeo=EMPTY;
 
@@ -862,22 +878,74 @@ function onPos(ll,hd,spd){
   const prev=pos;pos=ll;
   if(hd!=null&&!isNaN(hd)&&(spd==null||spd>0.8))heading=hd;
   else if(prev&&dist(prev,ll)>3)heading=brg(prev,ll);
-  meM.setLngLat(ll).setRotation(heading).addTo(map);
-  if(first){first=false;if(!dest)map.flyTo({center:ll,zoom:16})}
-  else if(!nav&&follow)map.easeTo({center:ll,duration:700});
+  if(!meM._map)meM.setLngLat(ll).setRotation(heading).addTo(map);
+  if(first){first=false;disp=ll.slice();dispH=heading;if(!dest){follow=true;camK=1;camZ=null;camNow(true)}hideSplash()}
+  if(Date.now()-lastSave>10000){lastSave=Date.now();try{localStorage.setItem("blip-last",JSON.stringify([+ll[0].toFixed(5),+ll[1].toFixed(5)]))}catch(e){}}
   recBtn();
   if(spd!=null&&spd>=0)curSpeed=spd;else if(prev&&lastPT){const dt=(Date.now()-lastPT)/1000;if(dt>0.3)curSpeed=dist(prev,ll)/dt}
   lastPT=Date.now();
+  fixLL=ll;fixT=Date.now();fixV=(spd!=null&&spd>=0)?spd:Math.min(60,fixV*.6+(curSpeed||0)*.4);gpsHd=hd!=null&&!isNaN(hd)&&(spd==null||spd>0.8);
   $("spd").textContent=(spd!=null&&spd>=0)?spU(spd):(curSpeed?spU(curSpeed):"--");
   if(nav){
-    if(follow)map.easeTo({center:ll,bearing:navBearing(),pitch:navPitch(),zoom:navZoom(),duration:sim?260:900,easing:t=>t,padding:{top:innerHeight*.35,bottom:0,left:0,right:0}});
     progress();
   }
 }
+// ---------- Flèche et caméra fluides (60 i/s, façon Waze) ----------
+let disp=null,dispH=0,fixLL=null,fixT=0,fixV=0,gpsHd=false,camK=1,camFrom=null,camZ=null,lastFrame=0,lastCam=null,lastSave=0,compH=null,compT=0;
+function angLerp(a,b,k){return (a+adiff(a,b)*k+360)%360}
+function offLL(ll,h,m){const r=rad(h);return [ll[0]+m*Math.sin(r)/(111320*Math.cos(rad(ll[1]))),ll[1]+m*Math.cos(r)/110540]}
+function headTarget(){
+  if(nav&&R&&R.onRoute)return hAt(R,R.dAlong+Math.min(fixV,40)*Math.min(1,(Date.now()-fixT)/1000)+6);
+  if(!nav&&compH!=null&&Date.now()-compT<2500&&!(fixV>2.5&&gpsHd))return compH;
+  return heading;
+}
+function camTarget(){const v3=cfg.view3d;
+  return {center:disp,bearing:cfg.northUp?0:dispH,pitch:v3?(nav?60:52):0,zoom:nav?navZoom():16.6,top:innerHeight*(v3?(nav?.38:.32):.12)}}
+function lockCam(){const c=map.getCenter();camFrom={center:[c.lng,c.lat],zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),top:map.getPadding().top||0};camK=0;camZ=null}
+function camNow(instant){if(!disp)return;const T=camTarget();camZ=T.zoom;lastCam=null;
+  map.jumpTo({center:T.center,zoom:T.zoom,pitch:T.pitch,bearing:T.bearing,padding:{top:T.top,bottom:0,left:0,right:0}})}
+function loop(){
+  requestAnimationFrame(loop);
+  const now=performance.now(),dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;
+  if(!fixLL)return;
+  // position prédite : sur la route si on la suit, sinon tout droit selon le cap
+  const age=Math.min(1.8,(Date.now()-fixT)/1000),adv=fixV>1.5?Math.min(fixV*age,45):0;
+  let tgt=fixLL;
+  if(nav&&R&&R.onRoute)tgt=ptAt(R,R.dAlong+adv);else if(adv)tgt=offLL(fixLL,heading,adv);
+  if(!disp||dist(disp,tgt)>200)disp=tgt.slice();
+  else{const k=1-Math.exp(-dt/.22);disp=[disp[0]+(tgt[0]-disp[0])*k,disp[1]+(tgt[1]-disp[1])*k]}
+  dispH=angLerp(dispH,headTarget(),1-Math.exp(-dt/.28));
+  meM.setLngLat(disp).setRotation(dispH);
+  if(!follow)return;
+  const T=camTarget();camZ=camZ==null?T.zoom:camZ+(T.zoom-camZ)*(1-Math.exp(-dt/1.2));
+  let c={center:T.center,zoom:camZ,pitch:T.pitch,bearing:T.bearing,top:T.top};
+  if(camK<1&&camFrom){camK=Math.min(1,camK+dt/.8);const e=1-Math.pow(1-camK,3),L=(a,b)=>a+(b-a)*e;
+    c={center:[L(camFrom.center[0],c.center[0]),L(camFrom.center[1],c.center[1])],zoom:L(camFrom.zoom,c.zoom),pitch:L(camFrom.pitch,c.pitch),bearing:angLerp(camFrom.bearing,c.bearing,e),top:L(camFrom.top,c.top)}}
+  const p=lastCam;
+  if(p&&Math.abs(p.center[0]-c.center[0])<2e-7&&Math.abs(p.center[1]-c.center[1])<2e-7&&Math.abs(adiff(p.bearing,c.bearing))<.05&&Math.abs(p.zoom-c.zoom)<.002&&Math.abs(p.pitch-c.pitch)<.05&&Math.abs(p.top-c.top)<.5)return;
+  lastCam=c;map.jumpTo({center:c.center,zoom:c.zoom,pitch:c.pitch,bearing:c.bearing,padding:{top:c.top,bottom:0,left:0,right:0}});
+}
+requestAnimationFrame(loop);
+// Boussole : la flèche et la carte tournent avec le téléphone quand on est à l'arrêt
+function onOri(e){let h=null;
+  if(e.webkitCompassHeading!=null&&!isNaN(e.webkitCompassHeading))h=e.webkitCompassHeading;
+  else if(e.absolute&&e.alpha!=null)h=360-e.alpha;
+  if(h==null)return;
+  const so=(screen.orientation&&screen.orientation.angle)||window.orientation||0;h=(h+so+360)%360;
+  compH=compH==null?h:angLerp(compH,h,.35);compT=Date.now()}
+if("ondeviceorientationabsolute" in window)addEventListener("deviceorientationabsolute",onOri);else addEventListener("deviceorientation",onOri);
+if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
+  const askOri=()=>{DeviceOrientationEvent.requestPermission().catch(()=>{})};addEventListener("touchend",askOri,{once:true})}
+// Écran d'ouverture : il part dès qu'on a ta position (ou au bout de 3,5 s)
+const spT0=Date.now();let spGone=false;
+function hideSplash(){if(spGone)return;spGone=true;const s=$("splash");if(!s)return;
+  setTimeout(()=>{s.classList.add("out");setTimeout(()=>s.remove(),500)},Math.max(0,1300-(Date.now()-spT0)))}
+setTimeout(hideSplash,3500);
 if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(g=>{if(!fixLL&&g.coords.accuracy<1500)onPos([g.coords.longitude,g.coords.latitude],null,null)},()=>{},{enableHighAccuracy:false,maximumAge:300000,timeout:4000});
   navigator.geolocation.watchPosition(
     g=>{if(sim)return;fake=false;lastFix=Date.now();gpsDot();onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
-    e=>{gpsDot();toast(e.code===1?"Localisation refusée : Réglages › Confidentialité › Service de localisation › Sites Safari › Pendant l'utilisation":"GPS sans signal pour l'instant, je réessaie…")},
+    e=>{gpsDot();hideSplash();toast(e.code===1?"Localisation refusée : Réglages › Confidentialité › Service de localisation › Sites Safari › Pendant l'utilisation":"GPS sans signal pour l'instant, je réessaie…")},
     {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
 }else toast("GPS indisponible : touche la carte pour placer ta position");
 
@@ -1006,7 +1074,8 @@ async function route(fit){
   if(!nav)card("Calcul…","Je compare les itinéraires.",false);
   try{
     const ex=[cfg.avoidToll&&"toll",cfg.avoidMotorway&&"motorway",cfg.avoidFerry&&"ferry"].filter(Boolean);
-    const u=`https://router.project-osrm.org/route/v1/driving/${pos[0]},${pos[1]};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true&alternatives=3`;
+    const brgP=nav&&fixV>2?`&bearings=${Math.round(heading)},60;`:"";
+    const u=`https://router.project-osrm.org/route/v1/driving/${pos[0]},${pos[1]};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true&alternatives=${nav?"false":"3"}${brgP}`;
     const j=await (await fetch(u)).json();
     if(j.code!=="Ok"||!j.routes.length)throw new Error("no route");
     const rs=j.routes;
@@ -1036,7 +1105,7 @@ function useOpt(o,fit){
   if(!nav){
     routeCard();renderOpts(o);
     if(fit){const b=new maplibregl.LngLatBounds();OPTS.forEach(x=>x.rt.geometry.coordinates.forEach(c=>b.extend(c)));
-      map.fitBounds(b,{padding:{top:90,bottom:300,left:50,right:70},maxZoom:16})}
+      map.setPadding({top:0,bottom:0,left:0,right:0});map.fitBounds(b,{padding:{top:90,bottom:300,left:50,right:70},maxZoom:16,bearing:0,pitch:0})}
   }else progress();
 }
 function renderOpts(sel){
@@ -1050,6 +1119,7 @@ function renderOpts(sel){
 function clearDest(){shareWith=[];if(typeof shareUI==="function")shareUI();
   dest=null;R=null;OPTS=[];selMode="";routeGeo=EMPTY;map.getSource("r")?.setData(EMPTY);map.getSource("ra")?.setData(EMPTY);wpM.remove();addTraffic();
   hideCard();
+  if(pos&&!nav){follow=true;recBtn();lockCam()}
 }
 
 // ---------- Instructions ----------
@@ -1104,16 +1174,18 @@ function ptAt(R,d){
 }
 function hAt(R,d){return brg(ptAt(R,d-8),ptAt(R,d+8))}
 function curPos(R){
-  const c=R.coords;let bi=R.idx,bd=1e12;
-  const from=Math.max(0,R.idx-15),to=Math.min(c.length-1,R.idx+250);
-  for(let i=from;i<=to;i++){const d=dist(pos,c[i]);if(d<bd){bd=d;bi=i}}
-  if(bd>80){for(let i=0;i<c.length;i++){const d=dist(pos,c[i]);if(d<bd){bd=d;bi=i}}}
-  R.idx=bi;
-  // projection sur le segment suivant
-  let along=R.cum[bi];
-  if(bi<c.length-1){const seg=R.cum[bi+1]-R.cum[bi];const a=dist(pos,c[bi]),b2=dist(pos,c[bi+1]);
-    if(seg>0){const x=(a*a-b2*b2+seg*seg)/(2*seg);along+=Math.max(0,Math.min(seg,x))}}
-  return {d:along,off:bd};
+  // projection sur le segment de route le plus proche (pas seulement le sommet le plus proche)
+  const c=R.coords,k=Math.cos(rad(pos[1])),X=q=>[(q[0]-pos[0])*111320*k,(q[1]-pos[1])*110540];
+  const scan=(from,to)=>{let bd=1e12,bi=from,bt=0;
+    for(let i=from;i<to;i++){const A=X(c[i]),B=X(c[i+1]),dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy;
+      const t=L?Math.max(0,Math.min(1,-(A[0]*dx+A[1]*dy)/L)):0,d=Math.hypot(A[0]+dx*t,A[1]+dy*t);
+      if(d<bd-.01){bd=d;bi=i;bt=t}}
+    return {bd,bi,bt}};
+  if(c.length<2)return {d:0,off:dist(pos,c[0])};
+  let r=scan(Math.max(0,R.idx-15),Math.min(c.length-1,R.idx+250));
+  if(r.bd>80)r=scan(0,c.length-1);
+  R.idx=r.bi;
+  return {d:R.cum[r.bi]+(R.cum[r.bi+1]-R.cum[r.bi])*r.bt,off:r.bd};
 }
 function arrowSVG(deg){
   const d=Math.max(-180,Math.min(180,deg)),f=p=>p[0].toFixed(2)+" "+p[1].toFixed(2);
@@ -1154,7 +1226,9 @@ $("arw").innerHTML=arrowSVG(0);
 
 function progress(){
   if(!R||!pos)return;
-  const {d:cd,off}=curPos(R);
+  const {d:cd,off}=curPos(R);R.dAlong=cd;R.onRoute=off<30;
+  if(nav&&!sim){R.offN=off>35?(R.offN||0)+1:0;
+    if((off>70||R.offN>=2)&&!rerouting&&Date.now()-lastRe>4000){lastRe=Date.now();offRoute()}}
   if(nav){jamVoice(cd);repAhead(cd)}
   const st=R.steps;
   // prochaine manœuvre devant nous
@@ -1201,13 +1275,25 @@ function progress(){
     if(!R.warned.end){R.warned.end=1;if(!agentOn&&cfg.voice)speak("Tu es arrivé")}
     setTimeout(()=>{if(nav)stopNav();clearDest()},3000);return;
   }
-  if(off>60&&!sim&&Date.now()-lastRe>10000){lastRe=Date.now();toast("Recalcul de l'itinéraire…");if(cfg.voice)speak("Recalcul");route(false)}
 }
 
+// ---------- Recalcul immédiat ----------
+let rerouting=false;
+function segDist(p,a,b){const k=Math.cos(rad(p[1])),X=q=>[(q[0]-p[0])*111320*k,(q[1]-p[1])*110540],A=X(a),B=X(b),dx=B[0]-A[0],dy=B[1]-A[1],L=dx*dx+dy*dy;
+  const t=L?Math.max(0,Math.min(1,-(A[0]*dx+A[1]*dy)/L)):0;return Math.hypot(A[0]+dx*t,A[1]+dy*t)}
+function onAlt(){ // tu as pris une des autres routes proposées ? on bascule dessus sans attendre le réseau
+  for(const o of OPTS){const c=o.rt.geometry.coordinates;if(R&&c===R.coords)continue;
+    for(let i=0;i<c.length-1;i++)if(segDist(pos,c[i],c[i+1])<22&&Math.abs(adiff(heading,brg(c[i],c[i+1])))<70)return o}
+  return null}
+async function offRoute(){
+  const o=onAlt();if(o){useOpt(o,false);toast("Nouvel itinéraire : "+fmtT(o.rt.duration));if(cfg.voice&&!agentOn)speak("Nouvel itinéraire");return}
+  rerouting=true;toast("Recalcul de l'itinéraire…");if(cfg.voice&&!agentOn)speak("Recalcul");
+  try{await route(false)}finally{rerouting=false}
+}
 // ---------- Navigation ----------
 async function startNav(){
   if(!R)return;
-  nav=true;follow=true;recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");applyClosed();
+  nav=true;follow=true;lockCam();recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");applyClosed();
   ["top","card","res"].forEach(i=>$(i).classList.add("hide"));$("nb").classList.add("hide");
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
@@ -1219,7 +1305,7 @@ function stopNav(){
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
   $("top").classList.remove("hide");
   try{wl?.release();wl=null}catch(e){}
-  map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:800});
+  follow=true;lockCam();recBtn();
   if(R)routeCard();
 }
 
@@ -1879,7 +1965,7 @@ function openRep(){
 }
 function closeRep(){$("repSheet").classList.add("hide")}
 $("bRep").onclick=()=>{if(!pos){toast("Il me faut ta position");return}openRep()};$("repX").onclick=closeRep;
-map.on("moveend",()=>{loadReps();loadClosed()});
+let meT=null;map.on("moveend",()=>{clearTimeout(meT);meT=setTimeout(()=>{loadReps();loadClosed()},900)});
 setInterval(()=>{drawReps();loadReps()},60000);
 function repStart(){
   loadReps(true);
@@ -2202,7 +2288,7 @@ function renderThread(){
   if(!list.length)B.append(el("p","hsec","Dis bonjour à "+nameOf(f)+" !"));
   list.forEach(m=>{const d=el("div","bub "+(m.sender===user.id?"bme":"bthem"));if(m.kind!=="text")d.append(el("span","tag",KLAB[m.kind]));d.append(document.createTextNode(m.body));
     const sm=el("small",null,ago(m.created_at)+(m.lng!=null?" · 📍 voir sur la carte":""));d.append(sm);
-    if(m.lng!=null){d.style.cursor="pointer";d.onclick=()=>{$("hub").classList.add("hide");map.flyTo({center:[m.lng,m.lat],zoom:16})}}
+    if(m.lng!=null){d.style.cursor="pointer";d.onclick=()=>{$("hub").classList.add("hide");follow=false;recBtn();map.flyTo({center:[m.lng,m.lat],zoom:16})}}
     B.append(d)});
   B.scrollTop=B.scrollHeight;
 }
@@ -2317,7 +2403,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797617020";
+const APP_VER="1797621483";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
@@ -2354,8 +2440,8 @@ $("bGo").onclick=()=>{if(fake){startSim()}startNav()};
 $("bDemo").onclick=()=>{startNav();startSim()};
 $("bClr").onclick=clearDest;
 $("quit").onclick=stopNav;
-$("bRec").onclick=()=>{follow=true;recBtn();gpsDot();if(!pos)return;if(nav)map.easeTo({center:pos,bearing:navBearing(),pitch:navPitch(),zoom:navZoom(),duration:600,padding:{top:innerHeight*.35,bottom:0,left:0,right:0}});else map.flyTo({center:pos,zoom:16,bearing:0,pitch:0})};
-$("bMe").onclick=()=>{follow=true;recBtn();gpsDot();if(pos)map.flyTo({center:pos,zoom:16,bearing:0,pitch:0});else toast(lastFix?"Position perdue, je cherche…":"Pas encore de GPS : autorise la localisation")};
+$("bRec").onclick=()=>{follow=true;recBtn();gpsDot();if(pos)lockCam()};
+$("bMe").onclick=()=>{follow=true;recBtn();gpsDot();if(pos)lockCam();else toast(lastFix?"Position perdue, je cherche…":"Pas encore de GPS : autorise la localisation")};
 $("bTheme").onclick=()=>{
   theme={neon:"jour",jour:"sat",sat:"neon"}[theme];cfg.mapStyle=theme;saveCfg();toast("Carte : "+{neon:"Néon",jour:"Jour",sat:"Satellite"}[theme]+" (réglage « Auto » dans les paramètres)");
   try{localStorage.setItem("blip-theme",theme)}catch(e){}
