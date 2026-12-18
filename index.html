@@ -405,6 +405,23 @@ b,strong{font-weight:700}
 @keyframes spShine{to{transform:translateX(120%)}}
 @keyframes spUp{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
 @keyframes spLine{to{width:120px}}
+
+/* ---------- Convoi ---------- */
+#cvBar{position:fixed;left:12px;right:72px;top:calc(env(safe-area-inset-top) + 66px);z-index:9;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:18px}
+body.nav #cvBar{top:calc(env(safe-area-inset-top) + 108px)}
+#cvBar i{width:10px;height:10px;border-radius:50%;background:#ff2bd6;box-shadow:0 0 10px #ff2bd6;flex:none;animation:cvp 1.6s infinite}
+#cvBar span{flex:1;min-width:0;font:600 13px var(--fb);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cvBar button{height:32px;padding:0 12px;border-radius:10px;font:700 12px var(--fb);background:linear-gradient(90deg,var(--acc),var(--acc2))}
+#cvBar button.x{background:var(--glass2);border:1px solid var(--line)}
+@keyframes cvp{50%{opacity:.35}}
+.cvmk i{background:#ff2bd6!important;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 16px #ff2bd6!important}
+.cvmk.lead i{background:#ffc83d!important;color:#1a0f2e!important;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 0 16px #ffc83d!important}
+.cvmk.lost{opacity:.45}
+.cvcode{font:800 34px/1 var(--fd);letter-spacing:.18em;text-align:center;padding:12px;border-radius:16px;background:rgba(0,0,0,.25);border:1px dashed var(--acc);margin:4px 0 8px;user-select:all}
+.cvrow{display:flex;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.cvrow b{flex:1}.cvrow small{color:var(--mute)}
+.cvbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.meetmk{width:34px;height:34px;border-radius:50%;background:#ffc83d;border:3px solid #fff;display:grid;place-items:center;font:800 16px var(--fb);color:#1a0f2e;box-shadow:0 0 18px #ffc83d}
 </style>
 </head>
 <body>
@@ -489,6 +506,7 @@ b,strong{font-weight:700}
   <div class="row hide" id="aout"><button class="sec2" id="aLogout" type="button">Se déconnecter</button><button class="sec2" id="aClose" type="button">Fermer</button></div>
   <div id="amsg"></div>
 </form>
+<div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
 <div id="hub" class="ui glass hide">
   <h3><span id="hubTitle">Amis</span><button id="hubBack" class="hide" type="button">‹ Retour</button><button id="hubClose" type="button">Fermer</button></h3>
   <div id="hubBody"></div>
@@ -1776,7 +1794,7 @@ async function sbInit(){
 async function setUser(u){
   const was=user?.id;user=u;$("bAcc").classList.toggle("on",!!u);
   if(u&&u.id!==was){await syncFavs();hubStart()}
-  if(!u)hubStop();
+  if(!u){hubStop();cvClose()}
   authView();
 }
 async function syncFavs(){
@@ -1851,7 +1869,7 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 async function hubStart(){
   const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;authView();
   await loadFriends();await loadMsgs();
-  hubStop();repStart();tripsStart();
+  hubStop();repStart();tripsStart();cvResume();
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -2165,6 +2183,167 @@ function tripsStart(){
     drawTrips()}).subscribe();
 }
 setInterval(()=>{tickTrip();if(Object.keys(seenTrips).length)drawTrips()},5000);
+
+// ---------- Convoi : rouler à plusieurs ----------
+// Positions envoyées sur un canal temps réel PRIVÉ (seuls les membres, vérifiés par le serveur, le reçoivent).
+// Rien n'est stocké : quand le convoi s'arrête, les positions n'existent plus nulle part.
+let CV=null,cvChan=null,cvDbChan=null,cvPos={},cvMk={},cvNames={},cvLastSend=0,cvSent=null,cvWarned={},meetMk=null;
+const cvLead=()=>CV&&CV.leader===user?.id;
+const cvName=id=>id===user?.id?"Toi":(cvNames[id]||"Pilote");
+const cvStat=u=>{const p=cvPos[u];return u===user?.id?"toi":!p?"pas encore en route":Date.now()-p.t>45000?"signal perdu":pos?fmtD(dist(pos,p.ll)):"en ligne"};
+async function cvResume(){
+  const {data}=await sb.from("convoy_members").select("convoy_id").eq("user_id",user.id).maybeSingle();
+  if(data)await cvOpen(data.convoy_id,true);
+}
+async function cvOpen(id,quiet){
+  const {data:c,error}=await sb.from("convoys").select("*").eq("id",id).maybeSingle();
+  if(error||!c){cvClose();return false}
+  CV=c;await cvRoster();
+  if(cvChan)sb.removeChannel(cvChan);if(cvDbChan)sb.removeChannel(cvDbChan);
+  await sb.realtime.setAuth();
+  cvChan=sb.channel("convoy:"+id,{config:{private:true,broadcast:{self:false}}})
+    .on("broadcast",{event:"pos"},({payload:p})=>{if(!p||typeof p.u!=="string"||!Array.isArray(p.ll))return;
+      const ll=[+p.ll[0],+p.ll[1]];if(!isFinite(ll[0])||!isFinite(ll[1]))return;
+      cvPos[p.u]={ll,spd:+p.s||0,t:Date.now()};if(!cvNames[p.u])cvRoster();cvDraw()})
+    .on("broadcast",{event:"bye"},({payload:p})=>{if(p&&cvPos[p.u]){delete cvPos[p.u];cvDraw()}})
+    .subscribe(s=>{if(s==="SUBSCRIBED")cvSend(true)});
+  cvDbChan=sb.channel("cvdb-"+id)
+    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"convoys",filter:"id=eq."+id},p=>cvOnUpdate(p.new))
+    .on("postgres_changes",{event:"*",schema:"public",table:"convoy_members",filter:"convoy_id=eq."+id},()=>cvRoster().then(cvRefresh))
+    .subscribe();
+  cvMeet();cvRefresh();
+  if(!quiet)toast("Convoi « "+c.name+" » : "+Object.keys(cvNames).length+" voiture(s)");
+  return true;
+}
+async function cvRoster(){
+  if(!CV)return;const {data:m}=await sb.from("convoy_members").select("user_id").eq("convoy_id",CV.id);
+  const ids=(m||[]).map(x=>x.user_id);CV.members=ids;
+  const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo").in("id",ids):{data:[]};
+  cvNames={};(ps||[]).forEach(p=>{const f=friends.find(x=>x.id===p.id);cvNames[p.id]=f?nameOf(f):p.pseudo});
+  ids.forEach(i=>{if(!cvNames[i])cvNames[i]="Pilote"});
+  for(const u in cvPos)if(!ids.includes(u)){delete cvPos[u]}
+  cvDraw();
+}
+function cvOnUpdate(c){
+  if(!CV)return;const old=CV;CV={...CV,...c};
+  if(!c.active||new Date(c.expires_at)<new Date()){toast("Le convoi est terminé");cvClose();return}
+  if(c.meet_lng!=null&&(c.meet_lng!==old.meet_lng||c.meet_lat!==old.meet_lat)){cvMeet();
+    if(!cvLead()){cvAlert("Regroupement : "+(c.meet_name||"point fixé par le chef"),"Y aller",()=>setDest([c.meet_lng,c.meet_lat],"Regroupement"));if(cfg.voice&&!agentOn)speak("Le chef demande un regroupement")}}
+  if(c.dest_lng!=null&&(c.dest_lng!==old.dest_lng||c.dest_lat!==old.dest_lat)&&!cvLead()){
+    cvAlert("Nouvelle destination : "+(c.dest_name||"point du chef"),"Suivre",()=>setDest([c.dest_lng,c.dest_lat],c.dest_name||"Destination du convoi"))}
+}
+function cvMeet(){
+  if(meetMk){meetMk.remove();meetMk=null}
+  if(!CV||CV.meet_lng==null)return;
+  const e=el("div","meetmk","⚑");e.title="Point de regroupement";e.onclick=ev=>{ev.stopPropagation();setDest([CV.meet_lng,CV.meet_lat],"Regroupement")};
+  meetMk=new maplibregl.Marker({element:e}).setLngLat([CV.meet_lng,CV.meet_lat]).addTo(map);
+}
+let cvAlertUntil=0;
+function cvAlert(txt,btn,fn){
+  $("cvTxt").textContent=txt;const a=$("cvAct");a.textContent=btn||"";a.classList.toggle("hide",!btn);
+  a.onclick=()=>{fn&&fn();cvAlertUntil=0;cvBarTxt()};cvAlertUntil=Date.now()+20000;
+}
+function cvBarTxt(){ // bandeau seul : appelé souvent, ne touche pas au panneau ouvert
+  const bar=$("cvBar");if(!CV||!$("hub").classList.contains("hide")){bar.classList.add("hide");return}
+  bar.classList.remove("hide");if(Date.now()<cvAlertUntil)return;
+  $("cvAct").classList.add("hide");
+  const n=(CV.members||[]).length,live=Object.values(cvPos).filter(p=>Date.now()-p.t<45000).length+1;
+  $("cvTxt").textContent="Convoi « "+CV.name+" » · "+Math.min(live,n)+"/"+n+" en ligne";
+}
+function cvRefresh(){ // changement réel du convoi : bandeau + panneau
+  cvBarTxt();if(!$("hub").classList.contains("hide")&&!thread)renderHub();
+}
+function cvSend(force){
+  if(!cvChan||!pos||!user)return;const now=Date.now();
+  const moved=!cvSent||dist(cvSent,pos)>15;
+  if(!force&&(now-cvLastSend<(moved?2000:10000)))return;
+  cvLastSend=now;cvSent=pos.slice();
+  cvChan.send({type:"broadcast",event:"pos",payload:{u:user.id,ll:[+pos[0].toFixed(5),+pos[1].toFixed(5)],s:Math.round((curSpeed||0)*10)/10}});
+}
+function cvDraw(){
+  if(!CV){for(const k in cvMk){cvMk[k].remove();delete cvMk[k]}return}
+  const lead=CV.leader,lp=lead===user?.id?pos:cvPos[lead]?.ll;
+  for(const [u,p] of Object.entries(cvPos)){
+    let m=cvMk[u];
+    if(!m){const e=el("div","tmk cvmk"),i=el("i",null,""),b=el("b");e.append(i,b);
+      e.onclick=ev=>{ev.stopPropagation();const q=cvPos[u];if(!q)return;toast(cvName(u)+(pos?" · à "+fmtD(dist(pos,q.ll)):"")+(q.spd>1?" · "+Math.round(q.spd*3.6)+" km/h":""))};
+      m=cvMk[u]=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat(p.ll).addTo(map)}
+    const e=m.getElement(),lost=Date.now()-p.t>45000;
+    e.classList.toggle("lead",u===lead);e.classList.toggle("lost",lost);
+    e.querySelector("i").textContent=u===lead?"★":cvName(u).slice(0,1).toUpperCase();
+    e.querySelector("b").textContent=cvName(u)+(lost?" · signal perdu":"");
+    m.setLngLat(p.ll);
+  }
+  for(const u in cvMk)if(!cvPos[u]){cvMk[u].remove();delete cvMk[u]}
+  document.querySelectorAll("[data-cvu]").forEach(s=>s.textContent=cvStat(s.dataset.cvu));
+  // Qui a décroché ? (distance au chef, alerte une fois toutes les 3 min par pilote)
+  if(lp)for(const u of CV.members||[]){if(u===lead)continue;
+    const q=u===user?.id?(pos&&{ll:pos,t:Date.now()}):cvPos[u];if(!q)continue;
+    const d=dist(lp,q.ll);
+    if(d>1500&&Date.now()-q.t<45000&&Date.now()-(cvWarned[u]||0)>180000){cvWarned[u]=Date.now();
+      const who=u===user?.id?"Tu as":cvName(u)+" a";
+      cvAlert(who+" décroché : "+fmtD(d)+" du chef",u===user?.id&&cvPos[lead]?"Rejoindre":null,u===user?.id?()=>setDest(cvPos[lead].ll,"Chef du convoi"):null);
+      if(cfg.voice&&!agentOn)speak(who+" décroché du convoi")}
+  }
+}
+async function cvClose(){
+  if(cvChan&&user){try{cvChan.send({type:"broadcast",event:"bye",payload:{u:user.id}})}catch(e){}}
+  if(cvChan){sb.removeChannel(cvChan);cvChan=null}if(cvDbChan){sb.removeChannel(cvDbChan);cvDbChan=null}
+  CV=null;cvPos={};cvNames={};cvDraw();if(meetMk){meetMk.remove();meetMk=null}cvRefresh();
+}
+async function cvCreate(name){
+  const {data,error}=await sb.rpc("create_convoy",{p_name:name||"Convoi",p_dest_name:dest?(destName||"Destination").slice(0,80):null,p_dest_lng:dest?dest[0]:null,p_dest_lat:dest?dest[1]:null});
+  if(error)return toast(error.message);
+  await cvOpen(data.id);cvShare();
+}
+async function cvJoin(code){
+  const {data,error}=await sb.rpc("join_convoy",{p_code:code});
+  if(error)return toast(error.message);
+  await cvOpen(data.id);
+  if(CV?.dest_lng!=null&&!dest)cvAlert("Destination du convoi : "+(CV.dest_name||"?"),"Suivre",()=>setDest([CV.dest_lng,CV.dest_lat],CV.dest_name||"Destination du convoi"));
+}
+async function cvLeave(){
+  const lead=cvLead();await sb.rpc("leave_convoy");await cvClose();toast(lead?"Convoi terminé pour tout le monde":"Tu as quitté le convoi");
+}
+async function cvSetPoint(kind){
+  const ll=kind==="dest"?dest:(dest||pos);if(!ll)return toast(kind==="dest"?"Mets d'abord une destination":"Position inconnue");
+  const nm=kind==="dest"||dest?(destName||"Point"):"Position du chef";
+  const {error}=await sb.rpc("set_convoy_point",{p_kind:kind,p_name:nm.slice(0,80),p_lng:+ll[0].toFixed(6),p_lat:+ll[1].toFixed(6)});
+  if(error)return toast(error.message);
+  if(kind==="meet"){CV.meet_lng=+ll[0].toFixed(6);CV.meet_lat=+ll[1].toFixed(6);CV.meet_name=nm;cvMeet()}else{CV.dest_lng=ll[0];CV.dest_lat=ll[1];CV.dest_name=nm}
+  toast(kind==="meet"?"Point de regroupement envoyé à tout le convoi":"Destination envoyée à tout le convoi");
+}
+function cvShare(){
+  if(!CV)return;const t="Rejoins mon convoi sur Blip 🚗 Code : "+CV.code+" (Menu › Amis › Rejoindre un convoi)";
+  if(navigator.share)navigator.share({title:"Convoi Blip",text:t}).catch(()=>{});
+  else navigator.clipboard?.writeText(t).then(()=>toast("Invitation copiée"),()=>toast("Code : "+CV.code));
+}
+function convoySection(){
+  const w=el("div");w.append(el("div","hsec","Convoi · roulez ensemble"));
+  if(!CV){
+    w.append(el("p",null,"Créez un convoi, partagez le code : tout le monde voit les voitures du groupe en direct, est prévenu si quelqu'un décroche et peut rejoindre le point de regroupement."));
+    const f1=el("form","hin"),n=el("input");n.placeholder="Nom (ex : Sortie du dimanche)";n.maxLength=40;f1.append(n,el("button","hbtn p","Créer"));
+    f1.onsubmit=e=>{e.preventDefault();cvCreate(n.value.trim())};
+    const f2=el("form","hin"),c=el("input");c.placeholder="Code du convoi";c.maxLength=6;c.autocapitalize="characters";c.autocomplete="off";c.style.textTransform="uppercase";f2.append(c,el("button","hbtn","Rejoindre"));
+    f2.style.marginTop="8px";f2.onsubmit=e=>{e.preventDefault();const v=c.value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(v))return toast("Code à 6 caractères");cvJoin(v)};
+    w.append(f1,f2);return w;
+  }
+  w.append(el("p",null,"« "+CV.name+" »"+(CV.dest_name?" → "+CV.dest_name:"")));
+  const code=el("div","cvcode",CV.code);w.append(code);
+  for(const u of CV.members||[]){const r=el("div","cvrow"),p=cvPos[u];
+    r.append(el("span",null,u===CV.leader?"★":"🚗"),el("b",null,cvName(u)),
+      el("small",null,cvStat(u)));r.lastChild.dataset.cvu=u;w.append(r)}
+  w.append(el("small",null,(CV.members||[]).length+" / "+CV.max_members+" voitures"+(CV.max_members<20?" · Premium : jusqu'à 20":"")));
+  const bs=el("div","cvbtns"),sh=el("button","hbtn p","Inviter");sh.onclick=cvShare;bs.append(sh);
+  if(cvLead()){const m=el("button","hbtn","⚑ Regroupement");m.onclick=()=>cvSetPoint("meet");
+    const d=el("button","hbtn","Envoyer ma destination");d.onclick=()=>cvSetPoint("dest");bs.append(m,d)}
+  else if(CV.dest_lng!=null){const d=el("button","hbtn","Suivre la destination");d.onclick=()=>{setDest([CV.dest_lng,CV.dest_lat],CV.dest_name||"Destination du convoi");$("hub").classList.add("hide")};bs.append(d)}
+  const q=el("button","hbtn",cvLead()?"Terminer le convoi":"Quitter");q.onclick=cvLeave;bs.append(q);w.append(bs);
+  return w;
+}
+$("cvOpen").onclick=()=>{$("hub").classList.remove("hide");renderHub()};
+setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt()}},2000);
+new MutationObserver(()=>{if(CV)cvBarTxt()}).observe($("hub"),{attributes:true,attributeFilter:["class"]});
 // ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
 let planMode="depart",planRes=null;
 $("planMode").querySelectorAll("button").forEach(b=>b.onclick=()=>{planMode=b.dataset.m;$("planMode").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));$("planRes").classList.add("hide")});
@@ -2289,6 +2468,7 @@ function renderHub(){
   const head=el("div","hsec","Ton pseudo : "+me.pseudo);B.append(head);
   const pts=el("p",null,"Points : …");B.append(pts);
   sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data?"⭐ "+data.points+" points · "+data.reports+" signalements · confirmés "+data.confirmed+" fois":"⭐ 0 point : signale un incident pour en gagner"});
+  B.append(convoySection());
   B.append(el("div","hsec","Ajouter un ami"));
   const f=el("form","hin"),i=el("input");i.placeholder="Pseudo de ton pote";i.autocomplete="off";const b=el("button","hbtn p","Ajouter");f.append(i,b);B.append(f);
   f.onsubmit=async e=>{e.preventDefault();const p=i.value.trim();if(!p)return;
@@ -2438,7 +2618,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797631341";
+const APP_VER="1797631949";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
