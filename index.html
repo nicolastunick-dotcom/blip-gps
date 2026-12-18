@@ -1067,7 +1067,8 @@ function showFavs(){
 
 // ---------- Commandes (voix ou texte) ----------
 let agentOn=false,last="";
-function say(t){last=t;if(!agentOn)speak(t)}
+let cmdQuiet=false;
+function say(t){last=t;if(!agentOn&&!(cmdQuiet&&/^Erreur/.test(t)))speak(t)}
 let frVoice=null;
 function pickVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/^fr/i.test(x.lang));frVoice=v.find(x=>/audrey|am[eé]lie|marie|aur[eé]lie/i.test(x.name)&&/premium|enhanced|am[eé]lior/i.test(x.name))||v.find(x=>/audrey|am[eé]lie|marie/i.test(x.name))||v.find(x=>x.lang==="fr-FR")||v[0]||null}catch(e){}}
 try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
@@ -1176,6 +1177,7 @@ function remainText(){
   const t=tr?tr.time:R.dur;return "Trajet de "+fmtD(R.dist).replace("km"," kilomètres")+", environ "+fmtT(t).replace("min"," minutes")+(tr&&tr.delay>=60?", bouchons compris":"")+".";
 }
 async function luciaLocal(raw){
+  raw=String(raw).replace(/^\s*(?:(?:hey|eh|ok|alors|bon|ouais|oui|dis|lucia|lucie|s['’ ]?il (?:te|vous) pla[iî]t|stp|svp|tu peux|est[- ]ce que tu peux|peux[- ]tu|on va|il faut|faudrait|je veux|j['’ ]?aimerais|je voudrais)[\s,!.]+)+/i,"");
   const s=norm(raw);if(!s)return false;
   // merci / fin
   if(/^(merci|c est bon|ok merci|ca marche|parfait|super)\b/.test(s)&&s.split(" ").length<=4){luciaSay(["Avec plaisir.","De rien, bonne route.","Pas de souci."][Math.floor(Math.random()*3)]);return true}
@@ -1211,7 +1213,7 @@ async function luciaLocal(raw){
   // messages
   if(/\b(lis|lire|j ai des|nouveaux?|des) (mes )?messages?\b/.test(s)){luciaSay(String(await readMsgsForAgent()).replace(/[«»]/g,""));return true}
   // messages : « envoie un message à Nico », « dis à Théo que j'arrive », « écris à Kevin : ok »
-  const mv=s.match(/^(?:(?:est ce que tu peux|tu peux|peux tu)\s+)?(?:envoie|envoyer|ecris|ecrire|dis|previens|prevenir|fais passer|transmets|message|texto)\b(?:\s+(?:un|le|ce|mon)?\s*(?:petit\s+)?(?:message|msg|sms|texto|mot))?(?:\s+(?:a|au|pour))?\s+(.+)$/);
+  const mv=s.match(/^(?:(?:est ce que tu peux|tu peux|peux tu)\s+)?(?:envoie|envoyer|ecris|ecrire|dis|previens|prevenir|fais passer|transmets|message|messager|texto|texter|sms)\b(?:\s+(?:un|le|ce|mon)?\s*(?:petit\s+)?(?:message|msg|sms|texto|mot))?(?:\s+(?:a|au|pour))?\s+(.+)$/);
   if(mv&&!/\b(police|flics?|keufs?|gendarmes?|controle|radar)\b/.test(s)&&!/^(mon trajet|ma position|mon itineraire)/.test(mv[1])){
     if(!sb||!user){luciaSay("Pour envoyer un message, il faut être connecté à ton compte Blip.");return true}
     const w=mv[1].split(" ");let f=null,k=0;
@@ -1247,7 +1249,9 @@ async function luciaLocal(raw){
   const bare=!/\?\s*$/.test(raw)&&s.split(" ").length<=6&&!CHAT.test(s);
   if(isDest||findFav(q)||cat||bare){
     if(md)wantMode=md;
-    const r=await command(destPart?destPart[1]:raw);wantMode="";
+    cmdQuiet=cfg.luciaPro&&!isDest;let r="";try{r=await command(destPart?destPart[1]:raw)}finally{cmdQuiet=false}wantMode="";
+    // la version gratuite n'a pas trouvé : on laisse la vraie Lucia essayer
+    if(/^Erreur/.test(r||"")&&cfg.luciaPro&&!/position/.test(r)&&!isDest){hideCard();return false}
     if(R&&!/^Erreur/.test(r||"")&&md){const o=OPTS.find(x=>x.k===md||x.k2===md);if(o)speak("Le "+(md==="short"?"plus court":md==="fast"?"plus rapide":"trajet selon tes réglages")+" : "+fmtD(o.rt.distance).replace("km"," kilomètres")+", "+fmtT(o.rt.duration).replace("min"," minutes")+".")}
     return true;
   }
@@ -1257,6 +1261,7 @@ let lPend=null;
 async function lucia(text){
   text=String(text||"").trim();
   if(!text){luciaListen();return}
+  if(/\b(vraie lucia|lucia premium|mode premium|parle(r)? avec toi|on discute|discuter)\b/.test(norm(text))&&cfg.luciaPro){startAgent(text);return}
   if(lPend){const p=lPend;lPend=null;
     if(/^(annule|laisse tomber|rien|non|stop|oublie)/.test(norm(text))){luciaSay("OK, j'annule.");return}
     if(p.type==="msg"){luciaSay(String(await sendMsg(p.f,text.slice(0,500),"text",false)).replace(/^Erreur ?: ?/,""));if(wakeOn)afterSpeech(()=>runWake());return}}
@@ -1994,12 +1999,17 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797613128";
+const APP_VER="1797613195";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
 // ---------- Boutons ----------
-$("bMic").onclick=()=>{if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}lucia("")}};
+let micLP=null,micLPd=false;
+$("bMic").addEventListener("touchstart",()=>{micLPd=false;clearTimeout(micLP);micLP=setTimeout(()=>{micLPd=true;if(navigator.vibrate)navigator.vibrate(20);if(conv||agentOn)return;const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}toast("Lucia premium");startAgent()},550)},{passive:true});
+$("bMic").addEventListener("touchend",()=>clearTimeout(micLP),{passive:true});
+$("bMic").addEventListener("touchmove",()=>clearTimeout(micLP),{passive:true});
+$("bMic").addEventListener("contextmenu",e=>e.preventDefault());
+$("bMic").onclick=()=>{if(micLPd){micLPd=false;return}if(conv||agentOn)stopAgent();else{const r=wakeRec;wakeRec=null;try{r&&(r.onend=null,r.abort())}catch(e){}lucia("")}};
 $("bFav").onclick=showFavs;
 $("bWake").onclick=()=>{if(wakeOn)stopWake();else startWake()};
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
