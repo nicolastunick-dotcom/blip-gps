@@ -662,7 +662,10 @@ const ALL_CLS=[...new Set(Object.values(ICONS).flatMap(v=>v[2]))];
 const ALL_SUB=[...new Set(Object.values(ICONS).flatMap(v=>v[3]))];
 // Commerces fermés : ceux que j'ai signalés + ceux confirmés par la communauté
 let closedMine=new Set(),closedPub=new Set();try{closedMine=new Set(JSON.parse(localStorage.getItem("blip-closed")||"[]"))}catch(e){}
-const poiFilter=()=>{const ids=[...closedMine,...closedPub];const base=["any",cls(ALL_CLS),["in",["get","subclass"],["literal",ALL_SUB]]];
+// En navigation : seulement ce qui sert en conduite (carburant, recharge, parkings)
+const NAV_POI=["any",["in",["get","class"],["literal",["fuel","parking"]]],["in",["get","subclass"],["literal",["fuel","charging_station","parking"]]]];
+const poiFilter=()=>{const ids=[...closedMine,...closedPub];
+  const base=document.body.classList.contains("nav")?NAV_POI:["any",cls(ALL_CLS),["in",["get","subclass"],["literal",ALL_SUB]]];
   return ids.length?["all",base,["!",["in",["id"],["literal",ids]]]]:base};
 function addIcons(){
   for(const [id,[col,g]] of Object.entries(ICONS)){
@@ -1204,7 +1207,7 @@ function progress(){
 // ---------- Navigation ----------
 async function startNav(){
   if(!R)return;
-  nav=true;follow=true;recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");
+  nav=true;follow=true;recBtn();map.getSource("ra")?.setData(EMPTY);document.body.classList.add("nav");applyClosed();
   ["top","card","res"].forEach(i=>$(i).classList.add("hide"));$("nb").classList.add("hide");
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
@@ -1212,7 +1215,7 @@ async function startNav(){
   if(shareWith.length)startTrip(shareWith).then(toast);
 }
 function stopNav(){
-  nav=false;stopSim();stopTrip();document.body.classList.remove("nav");
+  nav=false;stopSim();stopTrip();document.body.classList.remove("nav");applyClosed();
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
   $("top").classList.remove("hide");
   try{wl?.release();wl=null}catch(e){}
@@ -2314,7 +2317,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797616869";
+const APP_VER="1797617020";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
