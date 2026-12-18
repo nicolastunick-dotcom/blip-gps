@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--acc:#ff3fb4;--glass:rgba(10,6,24,.84);--line:rgba(255,255,255,.14)}
+:root{--acc:#ff3fb4;--acc2:#ff9a3c;--cy:#22f2ff;--glass:rgba(14,8,32,.78);--glass2:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--mute:rgba(255,255,255,.62)}
 *{box-sizing:border-box;margin:0;min-width:0}
 html,body{height:100%;background:#120a26;color:#fff;font:15px/1.4 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 #map{position:fixed;inset:0}
@@ -21,55 +21,83 @@ html,body{height:100%;background:#120a26;color:#fff;font:15px/1.4 Inter,system-u
 .hide{display:none!important}
 button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
 .h{font-family:Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:.03em}
-.btn{width:46px;height:46px;border-radius:14px;background:var(--glass);display:grid;place-items:center;border:2px solid var(--line);backdrop-filter:blur(8px)}
-.btn svg{width:22px;height:22px}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.35)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-#top{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;display:flex;gap:8px}
-#q{flex:1;height:46px;border-radius:14px;border:2px solid var(--line);background:var(--glass);color:#fff;padding:0 14px;font-size:16px;backdrop-filter:blur(8px)}
-#q::placeholder{color:rgba(255,255,255,.55)}
-#q:focus{outline:none;border-color:var(--acc)}
-#res{top:calc(env(safe-area-inset-top) + 62px);left:10px;right:66px;background:var(--glass);border-radius:14px;overflow:hidden;backdrop-filter:blur(8px)}
-#res button{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}
-#res b{display:block;font-size:15px}
-#side{right:10px;top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-direction:column;gap:8px}
+/* Recherche */
+#top{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px}
+#sbox{display:flex;align-items:center;height:50px;border-radius:25px;padding:0 6px 0 16px;gap:10px}
+#sbox svg{width:18px;height:18px;flex:none;opacity:.7}
+#q{flex:1;height:100%;border:0;background:none;color:#fff;font-size:16px}
+#q::placeholder{color:var(--mute)}
+#q:focus{outline:none}
+#sbox:focus-within{border-color:var(--acc)}
+#res{top:calc(env(safe-area-inset-top) + 68px);left:12px;right:12px;border-radius:18px;overflow:hidden;max-height:50vh;overflow-y:auto}
+#res button{display:block;width:100%;text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+#res b{display:block;font-size:15px;color:#fff;font-weight:600}
+#res .fr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+#res .fr button{border:0}
+#res .fr .x{width:52px;flex:none;text-align:center}
 
-#card{left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:var(--glass);border-radius:18px;padding:14px 16px;border-left:5px solid var(--acc);backdrop-filter:blur(8px)}
-#card .t{font-size:22px;line-height:1.1}
-#card .s{opacity:.8;margin-top:2px}
-#card .row{display:flex;gap:8px;margin-top:12px}
-.go{flex:1;height:48px;border-radius:12px;background:var(--acc);color:#fff;font-size:20px}
-.sec{height:48px;padding:0 16px;border-radius:12px;border:2px solid var(--line);font-size:16px}
+/* Rail de boutons */
+#side{right:12px;top:calc(env(safe-area-inset-top) + 72px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden}
+#side button{width:48px;height:48px;display:grid;place-items:center}
+#side button+button{border-top:1px solid var(--line)}
+#side svg{width:21px;height:21px}
+#bWake.agent{background:var(--acc)}
 
-#instr{top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;background:var(--glass);border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:14px;border-top:5px solid var(--acc);backdrop-filter:blur(8px)}
-#arw{width:54px;height:54px;flex:none;transition:transform .3s}
-#idist{font-size:34px;line-height:1}
-#itxt{font-size:15px;opacity:.9;margin-top:3px}
-#eta{left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:var(--glass);border-radius:18px;padding:10px 12px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(8px)}
-#spdb{width:62px;height:62px;border-radius:50%;border:3px solid var(--acc);display:grid;place-items:center;text-align:center;flex:none}
-#spd{font-size:24px;line-height:1}
-#spdb small{display:block;font-size:10px;opacity:.7}
-#eta .m{flex:1}
-#etat{font-size:26px;line-height:1}
-#etas{opacity:.8;font-size:13px}
-#quit{height:46px;padding:0 14px;border-radius:12px;background:#e5354f;font-size:17px}
+/* Bas d'écran : micro + fiche */
+#bottom{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column;gap:12px;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#bMic{align-self:flex-end;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,var(--acc),#a42bd6);box-shadow:0 8px 24px rgba(255,63,180,.45),inset 0 0 0 2px rgba(255,255,255,.25)}
+#bMic svg{width:26px;height:26px}
+#bMic.agent{background:linear-gradient(145deg,var(--cy),#2a7bff);box-shadow:0 8px 24px rgba(34,242,255,.45)}
+#bMic.on{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,63,180,.22)}}
 
-#toast{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);background:#000c;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;text-align:center;z-index:9}
+#card{border-radius:24px;padding:16px 16px 14px;position:relative;overflow:hidden}
+#card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+#ct{font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cs{color:var(--mute);margin-top:4px;font-size:14px}
+#chips{display:flex;gap:8px;margin-top:12px}
+#chips div{flex:1;background:var(--glass2);border-radius:14px;padding:8px 10px}
+#chips b{display:block;font:700 20px/1.1 Oswald,Impact,sans-serif}
+#chips span{font-size:12px;color:var(--mute)}
+#crow{display:flex;gap:8px;margin-top:12px}
+.go{flex:1;height:54px;border-radius:16px;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;font-size:22px;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 18px rgba(255,63,180,.35)}
+.go svg{width:18px;height:18px}
+.ib{width:54px;height:54px;flex:none;border-radius:16px;background:var(--glass2);border:1px solid var(--line);display:grid;place-items:center;font-size:13px}
+.ib svg{width:22px;height:22px}
+#nb{display:flex;gap:8px;margin-top:10px}
+#nbi{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:#fff;padding:0 14px;font-size:16px}
+#nb .go{flex:none;width:72px;height:48px;font-size:18px}
+
+/* Navigation */
+#instr{top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;border-radius:24px;padding:12px;display:flex;align-items:center;gap:14px}
+#arwb{width:68px;height:68px;flex:none;border-radius:18px;background:linear-gradient(145deg,var(--acc),#a42bd6);display:grid;place-items:center}
+#arw{width:44px;height:44px;transition:transform .3s}
+#idist{font-size:36px;line-height:1}
+#itxt{font-size:15px;color:var(--mute);margin-top:4px;line-height:1.25}
+#eta{border-radius:24px;padding:10px;display:flex;align-items:center;gap:10px}
+#spdb{width:58px;height:58px;border-radius:50%;border:3px solid var(--cy);display:grid;place-items:center;text-align:center;flex:none}
+#spd{font-size:22px;line-height:1}
+#spdb small{display:block;font-size:9px;color:var(--mute)}
+#eta .st{flex:1;text-align:center}
+#eta .st b{display:block;font:700 22px/1.1 Oswald,Impact,sans-serif}
+#eta .st span{font-size:11px;color:var(--mute)}
+#quit{width:50px;height:50px;flex:none;border-radius:50%;background:#e5354f;display:grid;place-items:center}
+#quit svg{width:20px;height:20px}
+body.nav #bFav,body.nav #bMe,body.nav #bTheme{display:none}
+body.nav #side{top:calc(env(safe-area-inset-top) + 112px)}
+
+#toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
+body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 .me{width:36px;height:36px;filter:drop-shadow(0 0 8px var(--acc))}
 .wp{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 0 0 3px #0007,0 0 22px var(--acc)}
 .maplibregl-ctrl-attrib{font-size:10px}
-body.nav #side{top:auto;bottom:calc(env(safe-area-inset-bottom) + 98px)}
-body.nav #bMe,body.nav #bFav{display:none}
-#bWake.agent{background:#ff3fb4;border-color:#fff}
-#bMic.agent{background:#22f2ff;border-color:#fff}
-#bMic.on{background:var(--acc);border-color:#fff;animation:pulse 1s infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,63,180,.25)}}
-#res .fr{display:flex;align-items:center;border-bottom:1px solid var(--line)}
-#res .fr button{border:0}
-#res .fr .x{width:48px;flex:none;text-align:center;opacity:.6}
-#nb{display:flex;gap:8px;margin-top:10px}
-#nbi{flex:1;height:44px;border-radius:12px;border:2px solid var(--line);background:#0006;color:#fff;padding:0 12px;font-size:16px}
+.maplibregl-ctrl-bottom-right{bottom:auto;top:calc(env(safe-area-inset-top) + 66px);right:auto;left:8px}
 .fav{display:flex;flex-direction:column;align-items:center;pointer-events:none}
 .fav i{width:22px;height:22px;border-radius:50%;background:#ffc83d;border:3px solid #fff;box-shadow:0 0 0 2px #0008;display:grid;place-items:center;font:700 12px/1 Inter,sans-serif;color:#1a1033;font-style:normal}
 .fav b{margin-top:2px;font:600 11px/1.2 Inter,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
@@ -79,47 +107,60 @@ body.nav #bMe,body.nav #bFav{display:none}
 <div id="map"></div>
 
 <div id="top" class="ui">
-  <input id="q" type="search" placeholder="Adresse, lieu enregistré ou « banque la plus proche »" autocomplete="off" enterkeyhint="search">
-  <button class="btn" id="bTheme" aria-label="Changer de style">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="#fff"/></svg>
-  </button>
+  <div id="sbox" class="glass">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+    <input id="q" type="search" placeholder="Où on va ?" autocomplete="off" enterkeyhint="search" aria-label="Rechercher une adresse, un lieu enregistré ou « banque la plus proche »">
+  </div>
 </div>
-<div id="res" class="ui hide"></div>
-<div id="side" class="ui">
-  <button class="btn" id="bMic" aria-label="Commande vocale">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+<div id="res" class="ui glass hide"></div>
+
+<div id="side" class="ui glass">
+  <button id="bTheme" aria-label="Changer de style de carte">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>
   </button>
-  <button class="btn" id="bWake" aria-label="Mains libres : dire Lucia ou Edith">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>
-  </button>
-  <button class="btn" id="bFav" aria-label="Mes lieux">
+  <button id="bFav" aria-label="Mes lieux">
     <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg>
   </button>
-  <button class="btn" id="bMe" aria-label="Me recentrer">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+  <button id="bWake" aria-label="Mains libres : dire Lucia ou Edith">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>
+  </button>
+  <button id="bMe" aria-label="Me recentrer">
+    <svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L14 21z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
   </button>
 </div>
 
-<div id="card" class="ui">
-  <div class="t h" id="ct">Pose un point</div>
-  <div class="s" id="cs">Touche la carte pour placer ton point de passage.</div>
-  <div class="row hide" id="crow">
-    <button class="go h" id="bGo">GO</button>
-    <button class="sec h" id="bDemo">Démo</button>
-    <button class="sec" id="bName" aria-label="Nommer ce lieu">★</button>
-    <button class="sec" id="bClr" aria-label="Effacer le point">✕</button>
-  </div>
-  <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h" style="flex:none;padding:0 18px">OK</button></form>
+<div id="instr" class="ui glass hide">
+  <div id="arwb"><svg id="arw" viewBox="0 0 24 24"><path d="M12 2 20 12h-5v10H9V12H4z" fill="#fff"/></svg></div>
+  <div style="flex:1"><div class="h" id="idist">--</div><div id="itxt">—</div></div>
 </div>
 
-<div id="instr" class="ui hide">
-  <svg id="arw" viewBox="0 0 24 24"><path d="M12 2 20 12h-5v10H9V12H4z" fill="#fff"/></svg>
-  <div><div class="h" id="idist">--</div><div id="itxt">—</div></div>
-</div>
-<div id="eta" class="ui hide">
-  <div id="spdb"><div><b class="h" id="spd">--</b><small>km/h</small></div></div>
-  <div class="m"><div class="h" id="etat">--</div><div id="etas">--</div></div>
-  <button id="quit" class="h">Quitter</button>
+<div id="bottom" class="ui">
+  <button id="bMic" aria-label="Parler à Lucia">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+  </button>
+  <div id="card" class="glass hide">
+    <div class="h" id="ct">—</div>
+    <div id="cs"></div>
+    <div id="chips" class="hide">
+      <div><b id="c1">--</b><span>trajet</span></div>
+      <div><b id="c2">--</b><span>distance</span></div>
+      <div><b id="c3">--</b><span>arrivée</span></div>
+    </div>
+    <div id="crow" class="hide">
+      <button class="go h" id="bGo"><svg viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="#fff"/></svg>GO</button>
+      <button class="ib" id="bDemo" aria-label="Démo du trajet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z" fill="#fff"/></svg></button>
+      <button class="ib" id="bName" aria-label="Enregistrer ce lieu"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.7-5.1 4.6 1.5 6.7L12 17.3l-6.1 3.4 1.5-6.7-5.1-4.6 6.8-.7z" fill="#ffc83d"/></svg></button>
+      <button class="ib" id="bClr" aria-label="Effacer le point"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form id="nb" class="hide"><input id="nbi" placeholder="Nom du lieu (ex : chez Mathéo)" autocomplete="off" enterkeyhint="done"><button class="go h">OK</button></form>
+  </div>
+  <div id="eta" class="glass hide">
+    <div id="spdb"><div><b class="h" id="spd">--</b><small>KM/H</small></div></div>
+    <div class="st"><b id="etat">--</b><span>restant</span></div>
+    <div class="st"><b id="etad">--</b><span>distance</span></div>
+    <div class="st"><b id="etaa">--</b><span>arrivée</span></div>
+    <button id="quit" aria-label="Quitter la navigation"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
 </div>
 <div id="toast" class="ui hide"></div>
 
@@ -281,7 +322,9 @@ const fmtD=d=>d<1000?Math.max(10,Math.round(d/10)*10)+" m":(d/1000).toFixed(d<10
 const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")};
 const hhmm=s=>{const d=new Date(Date.now()+s*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 let tt;function toast(t){const e=$("toast");e.textContent=t;e.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>e.classList.add("hide"),3500)}
-function card(t,s,btns){$("ct").textContent=t;$("cs").textContent=s;$("crow").classList.toggle("hide",!btns)}
+function card(t,s,btns){$("card").classList.remove("hide");$("ct").textContent=t;$("cs").textContent=s;$("cs").classList.toggle("hide",!s);$("chips").classList.add("hide");$("crow").classList.toggle("hide",!btns)}
+function hideCard(){$("card").classList.add("hide");$("nb").classList.add("hide")}
+function routeCard(){card(destName||"Point de passage","",true);$("chips").classList.remove("hide");$("c1").textContent=fmtT(R.dur);$("c2").textContent=fmtD(R.dist);$("c3").textContent=hhmm(R.dur)}
 
 // ---------- État ----------
 let pos=null,heading=0,dest=null,destName="",R=null,nav=false,stepI=1,sim=null,first=true,lastRe=0,fake=false,wl=null;
@@ -302,15 +345,15 @@ function onPos(ll,hd,spd){
 if(navigator.geolocation){
   navigator.geolocation.watchPosition(
     g=>{if(sim)return;fake=false;onPos([g.coords.longitude,g.coords.latitude],g.coords.heading,g.coords.speed)},
-    ()=>{if(!pos)card("Pas de GPS","Touche la carte pour placer ta position, puis ta destination.",false)},
+    ()=>{if(!pos)toast("GPS indisponible : touche la carte pour placer ta position")},
     {enableHighAccuracy:true,maximumAge:1000,timeout:20000});
-}else card("Pas de GPS","Touche la carte pour placer ta position, puis ta destination.",false);
+}else toast("GPS indisponible : touche la carte pour placer ta position");
 
 // ---------- Destination & itinéraire ----------
 map.on("click",e=>{
   if(nav)return;
   const ll=[e.lngLat.lng,e.lngLat.lat];
-  if(!pos){fake=true;onPos(ll,null,null);card("Position placée","Maintenant touche ta destination.",false);return}
+  if(!pos){fake=true;onPos(ll,null,null);toast("Position placée. Touche ta destination.");return}
   setDest(ll,"");
 });
 
@@ -332,7 +375,7 @@ async function route(fit){
     routeGeo={type:"Feature",properties:{},geometry:r.geometry};
     map.getSource("r")?.setData(routeGeo);
     if(!nav){
-      card(destName||"Point de passage",fmtD(R.dist)+" · "+fmtT(R.dur)+" · arrivée "+hhmm(R.dur),true);
+      routeCard();
       if(fit){const b=new maplibregl.LngLatBounds();R.coords.forEach(c=>b.extend(c));
         map.fitBounds(b,{padding:{top:90,bottom:190,left:50,right:70},maxZoom:16})}
     }else progress();
@@ -341,7 +384,7 @@ async function route(fit){
 
 function clearDest(){
   dest=null;R=null;routeGeo=EMPTY;map.getSource("r")?.setData(EMPTY);wpM.remove();
-  card("Pose un point","Touche la carte pour placer ton point de passage.",false);
+  hideCard();
 }
 
 // ---------- Instructions ----------
@@ -376,8 +419,7 @@ function progress(){
   let bi=0,bd=1e12;R.coords.forEach((c,i)=>{const d=dist(pos,c);if(d<bd){bd=d;bi=i}});
   let rem=bd;for(let i=bi;i<R.coords.length-1;i++)rem+=dist(R.coords[i],R.coords[i+1]);
   const t=R.dur*rem/Math.max(R.dist,1);
-  $("etat").textContent=fmtT(t);
-  $("etas").textContent=fmtD(rem)+" · arrivée "+hhmm(t);
+  $("etat").textContent=fmtT(t);$("etad").textContent=fmtD(rem);$("etaa").textContent=hhmm(t);
   if(dist(pos,dest)<25){
     $("idist").textContent="Arrivé";$("itxt").textContent="Tu es à destination.";stopSim();
     setTimeout(()=>{if(nav)stopNav();clearDest()},3000);return;
@@ -389,7 +431,7 @@ function progress(){
 async function startNav(){
   if(!R)return;
   nav=true;document.body.classList.add("nav");
-  ["top","card","res"].forEach(i=>$(i).classList.add("hide"));
+  ["top","card","res"].forEach(i=>$(i).classList.add("hide"));$("nb").classList.add("hide");
   ["instr","eta"].forEach(i=>$(i).classList.remove("hide"));
   try{wl=await navigator.wakeLock?.request("screen")}catch(e){}
   if(pos)onPos(pos,null,null);
@@ -397,10 +439,10 @@ async function startNav(){
 function stopNav(){
   nav=false;stopSim();document.body.classList.remove("nav");
   ["instr","eta"].forEach(i=>$(i).classList.add("hide"));
-  ["top","card"].forEach(i=>$(i).classList.remove("hide"));
+  $("top").classList.remove("hide");
   try{wl?.release();wl=null}catch(e){}
   map.easeTo({pitch:0,bearing:0,zoom:14,padding:{top:0,bottom:0,left:0,right:0},duration:800});
-  if(R)card(destName||"Point de passage",fmtD(R.dist)+" · "+fmtT(R.dur),true);
+  if(R)routeCard();
 }
 
 function startSim(){
