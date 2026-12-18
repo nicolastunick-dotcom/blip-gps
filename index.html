@@ -1012,7 +1012,7 @@ function style(p){
 // ---------- Carte ----------
 document.documentElement.style.setProperty("--acc",P[theme].acc);
 let LAST=null;try{LAST=JSON.parse(localStorage.getItem("blip-last")||"null")}catch(e){}
-const map=new maplibregl.Map({container:"map",style:style(P[theme]),center:LAST||[2.3522,48.8566],zoom:LAST?16.6:13,pitch:LAST&&cfg.view3d?50:0,attributionControl:{compact:true}});
+const map=new maplibregl.Map({container:"map",style:style(P[theme]),center:LAST||[2.3522,48.8566],zoom:LAST?16.6:13,pitch:LAST&&cfg.view3d?50:0,attributionControl:{compact:true},pixelRatio:Math.min(devicePixelRatio||1,2)});
 // Fond de carte qui ne charge pas (réseau faible) : on prévient une fois, la navigation continue quand même
 let tileErr=0,tileWarned=0;
 map.on("error",e=>{if(!e||!e.error)return;if(++tileErr>=4&&Date.now()-tileWarned>60000){tileWarned=Date.now();toast(navigator.onLine?"La carte charge mal (réseau faible). Le guidage continue.":"Pas de réseau : la carte ne se met plus à jour, le guidage continue.")}});
@@ -1159,12 +1159,13 @@ function headTarget(){
   return heading;
 }
 function camTarget(){const v3=cfg.view3d;
-  return {center:disp,bearing:cfg.northUp?0:dispH,pitch:v3?(nav?60:52):0,zoom:nav?navZoom():16.6,top:innerHeight*(v3?(nav?.38:.32):.12)}}
+  return {center:disp,bearing:cfg.northUp?0:dispH,pitch:v3?50:0,zoom:nav?navZoom():16.6,top:innerHeight*(v3?(nav?.38:.32):.12)}}
 function lockCam(){const c=map.getCenter();camFrom={center:[c.lng,c.lat],zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing(),top:map.getPadding().top||0};camK=0;camZ=null}
 function camNow(instant){if(!disp)return;const T=camTarget();camZ=T.zoom;lastCam=null;
   map.jumpTo({center:T.center,zoom:T.zoom,pitch:T.pitch,bearing:T.bearing,padding:{top:T.top,bottom:0,left:0,right:0}})}
 function loop(){
   requestAnimationFrame(loop);
+  if(nav&&performance.now()-(lastFrame||0)<31)return;
   const now=performance.now(),dt=Math.min(.1,(now-(lastFrame||now))/1000);lastFrame=now;
   if(!fixLL)return;
   // position prédite : sur la route si on la suit, sinon tout droit selon le cap
@@ -1498,16 +1499,21 @@ function limLocal(){
 }
 async function limFetch(){
   if(!cfg.limit||!pos)return;
-  if(limZ&&dist(pos,limZ.c)<300){limLocal();return}
+  const corr=nav&&R&&R.onRoute&&R.cum&&R.dAlong!=null;
+  if(limZ&&(corr&&limZ.R===R?R.dAlong<limZ.end-1000||limZ.end>=R.len:!corr&&!limZ.R&&dist(pos,limZ.c)<600)){limLocal();return}
   if(limBusy||Date.now()-limT<8000)return;limBusy=true;limT=Date.now();
   try{
-    const c=pos.slice(),q=`[out:json][timeout:10];way(around:450,${c[1]},${c[0]})[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"][maxspeed];out tags geom 80;`;
-    const j=await overpass(q);
-    limZ={c,ways:(j.elements||[]).filter(e=>e.geometry).map(e=>({v:parseLim(e.tags.maxspeed),g:e.geometry.map(p=>[p.lon,p.lat])})).filter(w=>w.v)};
+    const c=pos.slice(),HW=`[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service)(_link)?$"][maxspeed]`;
+    let area,end=0,r0=null;
+    if(corr){r0=R;const a=R.dAlong;end=Math.min(R.len,a+5000);const pts=[];for(let d=a;d<end;d+=150)pts.push(ptAt(R,d));pts.push(ptAt(R,end));
+      area=`way(around:25,${pts.map(p=>p[1].toFixed(5)+","+p[0].toFixed(5)).join(",")})`}
+    else area=`way(around:900,${c[1]},${c[0]})`;
+    const j=await overpass(`[out:json][timeout:15];${area}${HW};out tags geom 300;`);
+    limZ={c,R:r0,end,ways:(j.elements||[]).filter(e=>e.geometry).map(e=>({v:parseLim(e.tags.maxspeed),g:e.geometry.map(p=>[p.lon,p.lat])})).filter(w=>w.v)};
     limLocal();
   }catch(e){}finally{limBusy=false}
 }
-const navBearing=()=>cfg.northUp?0:heading,navPitch=()=>cfg.view3d?60:0;
+const navBearing=()=>cfg.northUp?0:heading,navPitch=()=>cfg.view3d?50:0;
 function navZoom(){if(!cfg.autoZoom)return 17;const k=curSpeed*3.6;return k<30?17.5:k<60?16.8:k<90?16:15.3}
 function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$("arw").innerHTML=arrowSVG(deg)}}
 $("arw").innerHTML=arrowSVG(0);
@@ -2974,7 +2980,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797635753";
+const APP_VER="1797636008";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
