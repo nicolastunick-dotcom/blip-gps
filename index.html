@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Blip — GPS néon</title>
 <meta name="theme-color" content="#120a26">
@@ -857,7 +858,6 @@ function clearDest(){shareWith=[];if(typeof shareUI==="function")shareUI();
 
 // ---------- Instructions ----------
 const MOD={"left":"à gauche","slight left":"légèrement à gauche","sharp left":"franchement à gauche","right":"à droite","slight right":"légèrement à droite","sharp right":"franchement à droite","straight":"tout droit","uturn":"demi-tour"};
-const ANG={"uturn":180,"sharp right":135,"right":90,"slight right":45,"straight":0,"slight left":-45,"left":-90,"sharp left":-135};
 function fr(s){
   const m=s.maneuver,mod=MOD[m.modifier]||"",on=s.name?" sur "+s.name:"";
   switch(m.type){
@@ -2086,7 +2086,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797614566";
+const APP_VER="1797614742";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){location.replace(location.pathname+"?v="+v)}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
