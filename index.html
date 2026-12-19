@@ -703,7 +703,11 @@ body.sim #simTag{display:flex}
 #tour .tip::before{content:"";position:absolute;left:var(--ax,50%);width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);background:inherit;border:inherit;border-radius:3px}
 #tour .tip::before{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}#tour .tip{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}#tour .tip.dn::before{top:-9px;border-right:0;border-bottom:0}#tour .tip.up::before{bottom:-9px;border-left:0;border-top:0}
 #tour small{display:block;font:700 11.5px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
-#tour b{display:block;font:600 18px/1.2 var(--fd);margin-bottom:6px}#tour p{margin:0 0 10px;font-size:14.5px;line-height:1.45;color:var(--tx2)}
+#tourT{display:block;font:600 18px/1.2 var(--fd);margin-bottom:6px}#tour.home .tip::before{display:none}#tourH .hs b{font-weight:700}#tour p{margin:0 0 10px;font-size:14.5px;line-height:1.45;color:var(--tx2)}
+#tour.home .hole{box-shadow:0 0 0 200vmax rgba(6,3,14,.74)}
+#tourH{display:grid;gap:10px;margin:2px 0 12px}#tourH .hs{display:flex;gap:12px;align-items:center;font-size:14px;line-height:1.4;color:var(--tx2)}#tourH .hs b{color:#fff}
+#tourH .hs i{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--sf2,rgba(255,255,255,.06));border:1px solid var(--line)}#tourH .hs i svg{width:22px;height:22px}
+#tourH em{font-style:normal;font:700 12px var(--fb);color:var(--acc);margin-right:6px}#tourH .hn{margin:0;font-size:13px;color:var(--tx2)}
 #tour .trow{display:flex;align-items:center;justify-content:space-between;gap:10px}#tour .trow .lnk{margin:0}#tour .trow .hbtn{flex:none;width:auto;min-width:120px;height:42px}
 </style>
 </head>
@@ -821,7 +825,7 @@ body.sim #simTag{display:flex}
   <button class="hbtn p big" id="onbGo" type="button">Continuer</button>
   <button class="lnk" id="onbSkip" type="button">Passer, je connais</button>
 </div></div>
-<div id="tour" class="hide"><div class="hole"></div><div class="tip glass"><small id="tourN"></small><b id="tourT"></b><p id="tourP"></p><div class="trow"><button class="lnk" id="tourX" type="button">Passer</button><button class="hbtn p" id="tourGo" type="button">Suivant</button></div></div></div>
+<div id="tour" class="hide"><div class="hole"></div><div class="tip glass"><small id="tourN"></small><b id="tourT"></b><p id="tourP"></p><div id="tourH" class="hide"></div><div class="trow"><button class="lnk" id="tourX" type="button">Passer</button><button class="hbtn p" id="tourGo" type="button">Suivant</button></div></div></div>
 <div id="joinSh" class="hide"><div class="glass">
   <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p id="joinTxt">Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte, et elles te verront aussi.</p>
   <div class="cvcode" id="joinCode">------</div>
@@ -3042,8 +3046,9 @@ setInterval(()=>{tickTrip();if(Object.keys(seenTrips).length)drawTrips()},5000);
 // Liens de paiement Stripe (Payment Links) : à coller une fois le compte Stripe créé.
 // Le droit Premium est donné par le serveur (webhook Stripe), jamais par l'app : impossible de le "pirater" côté téléphone.
 const PAY={month:"",year:""};
-let plan={premium:false,until:null};
-async function loadPlan(){if(!sb||!user){plan={premium:false};return}const {data}=await sb.rpc("my_plan");if(data)plan=data}
+let plan={premium:false,until:null},isAdmin=false;
+async function loadPlan(){if(!sb||!user){plan={premium:false};isAdmin=false;return}const {data}=await sb.rpc("my_plan");if(data)plan=data;
+  if(!user.is_anonymous){const r=await sb.rpc("admin_am_i");isAdmin=r.data===true}}
 function openPay(why){
   $("payWhy").textContent=why||"Le GPS reste gratuit. Premium, c'est pour les grandes sorties.";$("pay").classList.remove("hide");
 }
@@ -3140,18 +3145,50 @@ const TOUR=[
   ["bFav","Tes lieux","Maison, travail, tes adresses préférées : un appui et c'est parti."],
   ["bTheme","Le style de carte","Néon, Jour ou Satellite : touche pour changer."],
   ["bAcc","Ton compte","Pseudo, photo de profil et récompenses : plus tu roules, plus tu débloques de peintures."],
-  ["bMe","Me recentrer","Tu as bougé la carte ? Touche ici pour revenir sur toi."]];
+  ["bMe","Me recentrer","Tu as bougé la carte ? Touche ici pour revenir sur toi."],
+  ["home","Mets Blip sur ton écran d'accueil","Blip s'ouvrira comme une vraie app, en plein écran, en un appui."]];
+let instEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEvt=e});
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const SVG_SHARE='<svg viewBox="0 0 24 24" fill="none" stroke="#4da3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>',
+  SVG_ADD='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+  SVG_DOTS='<svg viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  SVG_OK='<svg viewBox="0 0 24 24" fill="none" stroke="#2ee59d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+function tourHome(){const H=$("tourH");H.innerHTML="";
+  const step=(n,ic,html)=>{const d=el("div","hs");const i=el("i");i.innerHTML=ic;const t=el("span");t.innerHTML="<em>"+n+"</em>"+html;d.append(i,t);H.append(d)};
+  if(isIOS()){
+    step(1,SVG_SHARE,"Touche le bouton <b>Partager</b> de Safari, en bas de l'écran (en haut sur iPad).");
+    step(2,SVG_ADD,"Fais défiler et choisis <b>« Sur l'écran d'accueil »</b>.");
+    step(3,SVG_OK,"Touche <b>Ajouter</b> en haut à droite. C'est fait !");
+  }else if(instEvt){
+    const b=el("button","hbtn p","Installer Blip");b.style.cssText="width:100%;height:46px;margin:2px 0 6px";
+    b.onclick=async()=>{try{instEvt.prompt();const r=await instEvt.userChoice;instEvt=null;if(r.outcome==="accepted"){toast("Blip est sur ton écran d'accueil");tourI++;tourShow()}}catch(e){}};H.append(b);
+    H.append(el("p","hn","Un appui, puis confirme : l'icône Blip apparaît avec tes autres apps."));
+  }else{
+    step(1,SVG_DOTS,"Touche le menu <b>⋮</b> de ton navigateur, en haut à droite.");
+    step(2,SVG_ADD,"Choisis <b>« Ajouter à l'écran d'accueil »</b> ou <b>« Installer l'application »</b>.");
+    step(3,SVG_OK,"Confirme. L'icône Blip apparaît avec tes autres apps.");
+  }
+  H.classList.remove("hide")}
 let tourI=-1;
 function tourStart(){menuOpen(false);tourI=0;$("tour").classList.remove("hide");tourShow()}
 function tourEnd(){tourI=-1;$("tour").classList.add("hide");menuOpen(false);toast("À toi de jouer ! Le tuto est dans Paramètres si besoin")}
 function tourShow(){const st=TOUR[tourI];if(!st)return tourEnd();
+  $("tourH").classList.add("hide");$("tour").classList.remove("home");
+  if(st[0]==="home"){if(isStandalone()){tourI++;return tourShow()}
+    menuOpen(false);$("tourN").textContent=(tourI+1)+" / "+TOUR.length;$("tourT").textContent=st[1];$("tourP").textContent=st[2];
+    $("tourGo").textContent=tourI===TOUR.length-1?"Terminer":"Suivant";tourHome();$("tour").classList.add("home");return requestAnimationFrame(tourPlace)}
   if(!["sbox","bMic","bMenu"].includes(st[0])){menuOpen(true);clearTimeout(menuT)}else menuOpen(false);
   const t=$(st[0]);if(!t||t.offsetParent===null){tourI++;return tourShow()}
   t.scrollIntoView({block:"nearest"});
   $("tourN").textContent=(tourI+1)+" / "+TOUR.length;$("tourT").textContent=st[1];$("tourP").textContent=st[2];
   $("tourGo").textContent=tourI===TOUR.length-1?"Terminer":"Suivant";
   requestAnimationFrame(tourPlace)}
-function tourPlace(){if(tourI<0)return;const t=$(TOUR[tourI][0]);if(!t)return;
+function tourPlace(){if(tourI<0)return;
+  if(TOUR[tourI][0]==="home"){const h=$("tour").querySelector(".hole"),tip=$("tour").querySelector(".tip");
+    Object.assign(h.style,{left:innerWidth/2+"px",top:innerHeight/2+"px",width:"0px",height:"0px"});
+    tip.classList.remove("dn","up");tip.style.left=Math.max(12,(innerWidth-tip.offsetWidth)/2)+"px";tip.style.top=Math.max(12,(innerHeight-tip.offsetHeight)/2)+"px";return}
+  const t=$(TOUR[tourI][0]);if(!t)return;
   const r=t.getBoundingClientRect(),pad=6,h=$("tour").querySelector(".hole"),tip=$("tour").querySelector(".tip");
   Object.assign(h.style,{left:r.left-pad+"px",top:r.top-pad+"px",width:r.width+pad*2+"px",height:r.height+pad*2+"px"});
   const W=innerWidth,H=innerHeight,tw=tip.offsetWidth,th=tip.offsetHeight,cx=r.left+r.width/2;
@@ -3740,6 +3777,7 @@ function setHome(){page("Paramètres",B=>{
     sRow("c","Compte et connexion",user?user.email:"Pas connecté",chev(),()=>{$("set").classList.add("hide");$("bAcc").click()}),
     sRow("fr","Amis et messages","Pseudo, amis, surnoms",chev(),()=>{$("set").classList.add("hide");$("bHub").click()}),
     sRow("p","Blip Premium",plan.premium?"Actif"+(plan.until?" jusqu'au "+new Date(plan.until).toLocaleDateString("fr-FR"):""):"Convois jusqu'à 20 voitures, Lucia",chev(),()=>{$("set").classList.add("hide");openPay()}),
+    ...(isAdmin?[sRow("s","Panneau admin","Membres, convois, signalements",chev(),()=>{location.href="admin.html"})]:[]),
     sRow("i","Revoir le tuto","Les boutons de Blip expliqués",chev(),()=>{$("set").classList.add("hide");tourStart()}),
     sRow("d","Mentions légales et confidentialité","CGU, données personnelles",chev(),()=>window.open("legal.html","_blank","noopener")),
     sRow("i","À propos","Blip — version "+APP_VER,null,null)));
@@ -3815,7 +3853,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797704362";
+const APP_VER="1797706012";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

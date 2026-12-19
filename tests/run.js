@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const PORT = 8799;
+const PORT = +process.env.PORT || 8799;
 const BASE = `http://localhost:${PORT}/`;
 const FAKE_SB = fs.readFileSync(path.join(__dirname, "fake-supabase.mjs"), "utf8");
 const OSRM = fs.readFileSync(path.join(__dirname, "fixtures/osrm-guise.json"), "utf8");
@@ -90,7 +90,9 @@ async function open(ctx, opts = {}) {
     window.webkitSpeechRecognition = class extends EventTarget { start() { setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: t }]] }); setTimeout(() => this.onend && this.onend(), 30); }, 300); } stop() {} abort() {} };
     window.SpeechRecognition = undefined;
   }, opts.said);
-  await p.goto(BASE + "index.html" + (opts.query || ""));
+  if (opts.admin) await p.addInitScript((a) => { if (!sessionStorage.getItem("t-adm")) { sessionStorage.setItem("t-adm", 1); localStorage.setItem("fake-admin", a); } }, opts.admin);
+  await p.goto(BASE + (opts.page || "index.html") + (opts.query || ""));
+  if (opts.page) { await p.waitForTimeout(600); return p; }
   await p.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 8000 });
   await p.waitForTimeout(800);
   return p;
@@ -354,6 +356,10 @@ function along(c, d) {
       await p.waitForTimeout(450);
       const g = await p.evaluate(() => {
         const h = document.querySelector("#tour .hole").getBoundingClientRect(), t = document.querySelector("#tour .tip").getBoundingClientRect();
+        if (document.getElementById("tourT").textContent.startsWith("Mets Blip")) {
+          const t = document.querySelector("#tour .tip").getBoundingClientRect();
+          return { id: "home", inHole: document.querySelectorAll("#tourH .hs").length === 3, onScreen: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight, overlap: false };
+        }
         const id = { "Où on va ?": "sbox", "Le menu": "bMenu", "Signaler": "bRep", "Le convoi": "bCvy", "Amis et messages": "bHub", "Parle à Lucia": "bMic", "Tes lieux": "bFav", "Le style de carte": "bTheme", "Ton compte": "bAcc", "Me recentrer": "bMe" }[document.getElementById("tourT").textContent];
         const b = document.getElementById(id).getBoundingClientRect();
         return { id, inHole: b.left >= h.left - 1 && b.right <= h.right + 1 && b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.width > 0, onScreen: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight, overlap: !(t.bottom <= b.top || t.top >= b.bottom || t.right <= b.left || t.left >= b.right) };
@@ -366,11 +372,80 @@ function along(c, d) {
       await p.click("#tourGo");
     }
     check(!(await p.locator("#tour").isVisible()), "le tuto ne se termine pas");
-    check(seen.size === 10, "boutons montrés : " + [...seen].join(", "));
+    check(seen.size === 11, "boutons montrés : " + [...seen].join(", "));
     await p.reload(); await p.waitForTimeout(3500);
     check(!(await p.locator("#onb").isVisible()), "l'accueil revient à chaque ouverture");
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
+  });
+
+  await test("Admin : sans compte → connexion ; compte normal → refusé", async () => {
+    const ctx = await newCtx();
+    const p = await open(ctx, { sb: true, page: "admin.html" });
+    await p.locator("#gLogin").waitFor({ state: "visible", timeout: 4000 });
+    await p.fill("#lEmail", "u2@test"); await p.fill("#lPass", "mauvais"); await p.click("#gLogin button");
+    await p.waitForTimeout(300);
+    check(/incorrect/.test(await txt(p, "#lErr")), "pas d'erreur sur un mauvais mot de passe");
+    await p.fill("#lPass", "bonmdp"); await p.click("#gLogin button");
+    await p.locator("#gDenied").waitFor({ state: "visible", timeout: 3000 });
+    check(!(await p.locator("#app").isVisible()), "un compte normal voit le panneau");
+    // même en forçant l'écran, le serveur ne renvoie rien
+    const r = await p.evaluate(async () => { const m = await import("./vendor/supabase-js-2.120.0.mjs"); const c = m.createClient(); return (await c.rpc("admin_users", {})).error?.message; });
+    check(r === "acces refuse", "le serveur répond à un non-admin : " + r);
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Admin : code à 6 chiffres obligatoire, puis tout gérer (Premium, blocage, journal)", async () => {
+    const ctx = await newCtx();
+    const p = await open(ctx, { sb: true, user: "u1", admin: "u1", page: "admin.html" });
+    await p.locator("#gEnroll").waitFor({ state: "visible", timeout: 4000 });
+    check((await p.getAttribute("#eLink", "href")).startsWith("otpauth://"), "pas de lien pour ajouter le code sur l'iPhone");
+    // sans le code, le serveur refuse
+    const r = await p.evaluate(async () => { const m = await import("./vendor/supabase-js-2.120.0.mjs"); return (await m.createClient().rpc("admin_stats")).error?.message; });
+    check(r === "double verification requise", "le serveur répond sans le code : " + r);
+    await p.fill("#eCode", "000000"); await p.click("#gEnroll button[type=submit]"); await p.waitForTimeout(300);
+    check(/incorrect/i.test(await txt(p, "#eErr")), "un mauvais code passe");
+    await p.fill("#eCode", "123456"); await p.click("#gEnroll button[type=submit]");
+    await p.locator("#app").waitFor({ state: "visible", timeout: 3000 });
+    await p.waitForTimeout(800);
+    check((await p.locator(".kpi").count()) === 4, "les chiffres clés ne s'affichent pas");
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "admin-home.png") });
+    await p.click('#nav button[data-v="users"]'); await p.waitForTimeout(500);
+    check((await p.locator("#uList .it").count()) === 3, "liste des membres");
+    await p.locator("#uList .it", { hasText: "max" }).click();
+    await p.locator("#sheet").waitFor({ state: "visible" });
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "admin-user.png") });
+    await p.click("#sheet >> text=+ 1 mois"); await p.waitForTimeout(500);
+    check(await p.locator("#uList .it", { hasText: "max" }).locator(".tag.pm").count(), "le Premium offert n'apparaît pas");
+    p.once("dialog", (d) => d.accept("spam"));
+    await p.locator("#uList .it", { hasText: "max" }).click();
+    await p.click("#sheet >> text=Bloquer 24 h"); await p.waitForTimeout(500);
+    check(await p.locator("#uList .it", { hasText: "max" }).locator(".tag.bn").count(), "le blocage n'apparaît pas");
+    await p.locator("#uList .it", { hasText: "nico02" }).click();
+    check(!(await p.locator("#sheet >> text=Bloquer 24 h").count()), "on peut bloquer un admin");
+    await p.click("#sheet .x");
+    await p.click('#nav button[data-v="log"]'); await p.waitForTimeout(400);
+    const lg = await txt(p, "#gList");
+    check(/a bloqué max/.test(lg) && /spam/.test(lg) && /Premium/.test(lg), "journal incomplet : " + lg);
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "admin-log.png") });
+    // la fois suivante : seulement le code, plus le QR
+    await p.evaluate(() => localStorage.setItem("fake-aal", "aal1")); await p.reload(); await p.waitForTimeout(600);
+    check(await p.locator("#gCode").isVisible(), "le code n'est pas redemandé");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Admin : le bouton n'apparaît dans Paramètres que pour l'admin", async () => {
+    const ctx = await newCtx();
+    const a = await open(ctx, { sb: true, user: "u1", admin: "u1" });
+    await a.click("#bMenu").catch(() => {}); await a.waitForTimeout(250); await a.click("#bSet"); await a.waitForTimeout(400);
+    check(await a.locator("#setBody", { hasText: "Panneau admin" }).count(), "pas de bouton admin pour l'admin");
+    const ctx2 = await newCtx();
+    const b = await open(ctx2, { sb: true, user: "u2" });
+    await b.click("#bMenu").catch(() => {}); await b.waitForTimeout(250); await b.click("#bSet"); await b.waitForTimeout(400);
+    check(!(await b.locator("#setBody", { hasText: "Panneau admin" }).count()), "un utilisateur normal voit le bouton admin");
+    await ctx.close(); await ctx2.close();
   });
 
   await test("Carte néon par défaut (les anciens réglages « Auto » passent en Néon)", async () => {
