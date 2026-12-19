@@ -347,8 +347,37 @@ function along(c, d) {
     const ctx = await newCtx(); const p = await open(ctx, { firstRun: true });
     await p.locator("#onb").waitFor({ state: "visible", timeout: 4000 });
     await p.click("#onbGo");
+    // le tuto : une bulle par bouton, posée à côté du bouton éclairé
+    await p.locator("#tour").waitFor({ state: "visible", timeout: 2000 });
+    const seen = new Set();
+    for (let i = 0; i < 12 && (await p.locator("#tour").isVisible()); i++) {
+      await p.waitForTimeout(450);
+      const g = await p.evaluate(() => {
+        const h = document.querySelector("#tour .hole").getBoundingClientRect(), t = document.querySelector("#tour .tip").getBoundingClientRect();
+        const id = { "Où on va ?": "sbox", "Le menu": "bMenu", "Signaler": "bRep", "Le convoi": "bCvy", "Amis et messages": "bHub", "Parle à Lucia": "bMic", "Tes lieux": "bFav", "Le style de carte": "bTheme", "Ton compte": "bAcc", "Me recentrer": "bMe" }[document.getElementById("tourT").textContent];
+        const b = document.getElementById(id).getBoundingClientRect();
+        return { id, inHole: b.left >= h.left - 1 && b.right <= h.right + 1 && b.top >= h.top - 1 && b.bottom <= h.bottom + 1 && b.width > 0, onScreen: t.left >= 0 && t.right <= innerWidth && t.top >= 0 && t.bottom <= innerHeight, overlap: !(t.bottom <= b.top || t.top >= b.bottom || t.right <= b.left || t.left >= b.right) };
+      });
+      check(g.id, "bulle sans bouton"); seen.add(g.id);
+      check(g.inHole, "le bouton " + g.id + " n'est pas éclairé");
+      check(g.onScreen, "la bulle de " + g.id + " sort de l'écran");
+      check(!g.overlap, "la bulle cache le bouton " + g.id);
+      if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "tour-" + i + "-" + g.id + ".png") });
+      await p.click("#tourGo");
+    }
+    check(!(await p.locator("#tour").isVisible()), "le tuto ne se termine pas");
+    check(seen.size === 10, "boutons montrés : " + [...seen].join(", "));
     await p.reload(); await p.waitForTimeout(3500);
     check(!(await p.locator("#onb").isVisible()), "l'accueil revient à chaque ouverture");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Carte néon par défaut (les anciens réglages « Auto » passent en Néon)", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { cfg: { mapStyle: "auto" } });
+    const st = await p.evaluate(() => JSON.parse(localStorage.getItem("blip-cfg")).mapStyle);
+    check(st === "neon", "style enregistré : " + st);
+    check((await p.evaluate(() => localStorage.getItem("blip-theme"))) !== "jour", "la carte est en Jour");
     await ctx.close();
   });
 

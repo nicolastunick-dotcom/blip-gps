@@ -693,6 +693,18 @@ body.sim #simTag{display:flex}
 @keyframes spUp{from{opacity:0;transform:translateY(10px)}}
 @keyframes spOut{to{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){#splash *,#splash *::after{animation:none!important}#splash .sc{clip-path:none}#splash .sun,#splash .palm,#splash b{display:none}#splash.spx{opacity:0;transition:opacity .3s}}
+/* Accueil au centre + tuto en bulles */
+#onb{place-items:center;padding:16px}
+#onb>div{margin:0;text-align:center}#onb .lg{margin:0 auto 16px}#onb .lead{margin:0 0 12px}#onb .lead+.lead{margin-bottom:20px;color:#fff;font-weight:600}
+#onb .lnk{display:block;margin:10px auto 0}
+#tour{position:fixed;inset:0;z-index:60}
+#tour .hole{position:fixed;border-radius:18px;box-shadow:0 0 0 200vmax rgba(6,3,14,.74),0 0 0 2px var(--acc),0 0 22px 2px var(--acc);transition:left .3s,top .3s,width .3s,height .3s;pointer-events:none}
+#tour .tip{position:fixed;left:12px;width:min(310px,calc(100% - 24px));padding:16px 16px 10px;border-radius:20px;color:#fff;transition:top .3s,left .3s;animation:shIn .28s cubic-bezier(.2,.8,.2,1)}
+#tour .tip::before{content:"";position:absolute;left:var(--ax,50%);width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);background:inherit;border:inherit;border-radius:3px}
+#tour .tip::before{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}#tour .tip{border-color:color-mix(in srgb,var(--acc) 55%,transparent)}#tour .tip.dn::before{top:-9px;border-right:0;border-bottom:0}#tour .tip.up::before{bottom:-9px;border-left:0;border-top:0}
+#tour small{display:block;font:700 11.5px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
+#tour b{display:block;font:600 18px/1.2 var(--fd);margin-bottom:6px}#tour p{margin:0 0 10px;font-size:14.5px;line-height:1.45;color:var(--tx2)}
+#tour .trow{display:flex;align-items:center;justify-content:space-between;gap:10px}#tour .trow .lnk{margin:0}#tour .trow .hbtn{flex:none;width:auto;min-width:120px;height:42px}
 </style>
 </head>
 <body>
@@ -804,15 +816,12 @@ body.sim #simTag{display:flex}
 <div id="onb" class="hide"><div class="glass">
   <img class="lg" src="icon-180.png" alt="">
   <h2>Bienvenue sur Blip</h2>
-  <p class="lead">Trois choses à savoir, et c'est parti.</p>
-  <ul>
-    <li><i data-ic="search"></i><span><b>Dis où tu vas</b>Tape une adresse ou appuie sur le micro.</span></li>
-    <li><i data-ic="alert"></i><span><b>Vois et signale</b>Accidents, bouchons, travaux, en direct.</span></li>
-    <li><i data-ic="car"></i><span><b>Roule en convoi</b>Invite tes potes : vous vous voyez tous sur la carte, personne ne se perd.</span></li>
-  </ul>
-  <button class="hbtn p big" id="onbGo" type="button">C'est parti</button>
-  <p class="fine">Version de test : dis-nous ce qui cloche !</p>
+  <p class="lead">Le GPS néon pour rouler seul ou entre potes. Tu vois les bouchons et les radars signalés en direct, tu invites tes amis en convoi et tout le monde se voit sur la carte.</p>
+  <p class="lead">On te montre les boutons en 30 secondes ?</p>
+  <button class="hbtn p big" id="onbGo" type="button">Continuer</button>
+  <button class="lnk" id="onbSkip" type="button">Passer, je connais</button>
 </div></div>
+<div id="tour" class="hide"><div class="hole"></div><div class="tip glass"><small id="tourN"></small><b id="tourT"></b><p id="tourP"></p><div class="trow"><button class="lnk" id="tourX" type="button">Passer</button><button class="hbtn p" id="tourGo" type="button">Suivant</button></div></div></div>
 <div id="joinSh" class="hide"><div class="glass">
   <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p id="joinTxt">Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte, et elles te verront aussi.</p>
   <div class="cvcode" id="joinCode">------</div>
@@ -900,8 +909,10 @@ const P={
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
 if(!P[theme])theme="neon";
-const CFG_DEF={nearCv:true,units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,luciaPro:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
+const CFG_DEF={nearCv:true,units:"km",wake:true,mapStyle:"neon",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,luciaPro:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
 let cfg={...CFG_DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem("blip-cfg")||"{}"))}catch(e){}
+// Néon devient la carte par défaut : les anciens réglages « Auto » passent en Néon une seule fois
+try{if(!localStorage.getItem("blip-map2")){localStorage.setItem("blip-map2","1");if(cfg.mapStyle==="auto"){cfg.mapStyle="neon";localStorage.setItem("blip-cfg",JSON.stringify(cfg))}}}catch(e){}
 const autoTheme=()=>{const h=new Date().getHours();return h>=7&&h<19?"jour":"neon"};
 theme=cfg.mapStyle==="auto"?autoTheme():(P[cfg.mapStyle]?cfg.mapStyle:"neon");
 
@@ -3115,7 +3126,42 @@ $("joinNo").onclick=()=>{$("joinSh").classList.add("hide");setPending(null)};
 // ---------- Accueil (première ouverture seulement) ----------
 setTimeout(()=>{try{if(localStorage.getItem("blip-onb")||pendingJoin()||!$("joinSh").classList.contains("hide"))return}catch(e){return}
   $("onb").classList.remove("hide")},1700);
-$("onbGo").onclick=()=>{$("onb").classList.add("hide");try{localStorage.setItem("blip-onb","1")}catch(e){}};
+const onbDone=()=>{try{localStorage.setItem("blip-onb","1")}catch(e){}};
+$("onbGo").onclick=()=>{$("onb").classList.add("hide");onbDone();tourStart()};
+$("onbSkip").onclick=()=>{$("onb").classList.add("hide");onbDone();toast("Tu pourras revoir le tuto dans Paramètres")};
+// Tuto : une bulle par bouton, le reste de l'écran assombri
+const TOUR=[
+  ["sbox","Où on va ?","Tape une adresse, une ville ou une enseigne. Essaie aussi « parking gratuit » ou « essence la moins chère »."],
+  ["bMic","Parle à Lucia","Touche le micro et parle normalement : « emmène-moi à la maison », « essence la moins chère »."],
+  ["bMenu","Le menu","Tous les boutons sont rangés ici. Touche-le pour les ouvrir, ils se rangent tout seuls après."],
+  ["bRep","Signaler","Accident, bouchon, radar, travaux : un appui et tous les conducteurs Blip le voient."],
+  ["bCvy","Le convoi","Crée un convoi et envoie le lien à tes potes : vous vous voyez tous sur la carte, en direct."],
+  ["bHub","Amis et messages","Ajoute tes potes avec ton lien ami et envoie-leur des messages, même en roulant."],
+  ["bFav","Tes lieux","Maison, travail, tes adresses préférées : un appui et c'est parti."],
+  ["bTheme","Le style de carte","Néon, Jour ou Satellite : touche pour changer."],
+  ["bAcc","Ton compte","Pseudo, photo de profil et récompenses : plus tu roules, plus tu débloques de peintures."],
+  ["bMe","Me recentrer","Tu as bougé la carte ? Touche ici pour revenir sur toi."]];
+let tourI=-1;
+function tourStart(){menuOpen(false);tourI=0;$("tour").classList.remove("hide");tourShow()}
+function tourEnd(){tourI=-1;$("tour").classList.add("hide");menuOpen(false);toast("À toi de jouer ! Le tuto est dans Paramètres si besoin")}
+function tourShow(){const st=TOUR[tourI];if(!st)return tourEnd();
+  if(!["sbox","bMic","bMenu"].includes(st[0])){menuOpen(true);clearTimeout(menuT)}else menuOpen(false);
+  const t=$(st[0]);if(!t||t.offsetParent===null){tourI++;return tourShow()}
+  t.scrollIntoView({block:"nearest"});
+  $("tourN").textContent=(tourI+1)+" / "+TOUR.length;$("tourT").textContent=st[1];$("tourP").textContent=st[2];
+  $("tourGo").textContent=tourI===TOUR.length-1?"Terminer":"Suivant";
+  requestAnimationFrame(tourPlace)}
+function tourPlace(){if(tourI<0)return;const t=$(TOUR[tourI][0]);if(!t)return;
+  const r=t.getBoundingClientRect(),pad=6,h=$("tour").querySelector(".hole"),tip=$("tour").querySelector(".tip");
+  Object.assign(h.style,{left:r.left-pad+"px",top:r.top-pad+"px",width:r.width+pad*2+"px",height:r.height+pad*2+"px"});
+  const W=innerWidth,H=innerHeight,tw=tip.offsetWidth,th=tip.offsetHeight,cx=r.left+r.width/2;
+  const left=Math.max(12,Math.min(W-tw-12,cx-tw/2)),below=r.bottom+pad+14+th<H-12;
+  tip.style.left=left+"px";tip.style.top=(below?r.bottom+pad+14:Math.max(12,r.top-pad-14-th))+"px";
+  tip.classList.toggle("dn",below);tip.classList.toggle("up",!below);
+  tip.style.setProperty("--ax",Math.max(22,Math.min(tw-22,cx-left))+"px")}
+$("tourGo").onclick=()=>{tourI++;tourShow()};
+$("tourX").onclick=tourEnd;
+addEventListener("resize",()=>{if(tourI>=0)tourPlace()});
 // ---------- « Partir en convoi » depuis la carte du trajet ----------
 $("bConv").onclick=async()=>{
   if(!dest)return toast("Choisis d'abord la destination");
@@ -3694,6 +3740,7 @@ function setHome(){page("Paramètres",B=>{
     sRow("c","Compte et connexion",user?user.email:"Pas connecté",chev(),()=>{$("set").classList.add("hide");$("bAcc").click()}),
     sRow("fr","Amis et messages","Pseudo, amis, surnoms",chev(),()=>{$("set").classList.add("hide");$("bHub").click()}),
     sRow("p","Blip Premium",plan.premium?"Actif"+(plan.until?" jusqu'au "+new Date(plan.until).toLocaleDateString("fr-FR"):""):"Convois jusqu'à 20 voitures, Lucia",chev(),()=>{$("set").classList.add("hide");openPay()}),
+    sRow("i","Revoir le tuto","Les boutons de Blip expliqués",chev(),()=>{$("set").classList.add("hide");tourStart()}),
     sRow("d","Mentions légales et confidentialité","CGU, données personnelles",chev(),()=>window.open("legal.html","_blank","noopener")),
     sRow("i","À propos","Blip — version "+APP_VER,null,null)));
 })}
@@ -3768,7 +3815,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797694561";
+const APP_VER="1797704362";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
@@ -3796,7 +3843,7 @@ $("bFav").onclick=showFavs;
 $("bWake").onclick=()=>{ttsUnlock();if(wakeOn)stopWake();else startWake();$("bMenu").classList.toggle("wake",wakeOn)};
 // menu latéral repliable
 let menuT=null;
-function menuOpen(o){$("side").classList.toggle("closed",!o);$("bMenu").setAttribute("aria-expanded",o?"true":"false");clearTimeout(menuT);if(o)menuT=setTimeout(()=>menuOpen(false),8000)}
+function menuOpen(o){$("side").classList.toggle("closed",!o);$("bMenu").setAttribute("aria-expanded",o?"true":"false");clearTimeout(menuT);if(o)menuT=setTimeout(()=>{if(tourI<0)menuOpen(false)},8000)}
 $("bMenu").onclick=()=>menuOpen($("side").classList.contains("closed"));
 /* Le menu ne passe jamais sous le micro / la fiche : on limite sa hauteur et il défile */
 function fitSide(){const sd=$("side");let want="";
@@ -3809,7 +3856,7 @@ function fitSide(){const sd=$("side");let want="";
  const ro=new ResizeObserver(f);["side","bottom","instr"].forEach(i=>ro.observe($(i)));
  new MutationObserver(f).observe(document.body,{attributes:true,attributeFilter:["class"],subtree:true});
  addEventListener("resize",f);
- $("side").addEventListener("scroll",()=>{if(!$("side").classList.contains("closed")){clearTimeout(menuT);menuT=setTimeout(()=>menuOpen(false),8000)}},{passive:true})}
+ $("side").addEventListener("scroll",()=>{if(!$("side").classList.contains("closed")){clearTimeout(menuT);menuT=setTimeout(()=>{if(tourI<0)menuOpen(false)},8000)}},{passive:true})}
 $("side").addEventListener("click",e=>{const b=e.target.closest("button");if(b&&b.id!=="bMenu")setTimeout(()=>menuOpen(false),250)});
 map.on("dragstart",()=>menuOpen(false));
 $("bName").onclick=()=>{$("nb").classList.toggle("hide");$("nbi").value=destName&&destName!=="Point de passage"?destName:"";$("nbi").focus()};
