@@ -140,6 +140,8 @@ svg{display:block}
 #hub h3{font:700 20px/1.1 var(--fd);text-transform:uppercase;display:flex;align-items:center;gap:8px}
 #hub h3 button{margin-left:auto;font:600 13px var(--fb);color:var(--mute);padding:6px}
 #hubBody{flex:1;overflow-y:auto;overflow-x:hidden;margin-top:10px;-webkit-overflow-scrolling:touch}
+#hubTabs{margin:10px 0 0}#hubTabs.hide{display:none}
+#msgCnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#ff2bd6;color:#fff;font:700 11px var(--fb);vertical-align:1px}#msgCnt.hide{display:none}
 .hsec{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:12px 2px 6px}
 .hrow{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;background:var(--glass2);margin-bottom:6px;width:100%;text-align:left}
 .hrow .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 15px var(--fd);background:linear-gradient(145deg,var(--acc),#a42bd6)}
@@ -659,8 +661,11 @@ body.sim #simTag{display:flex}
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 9a2 2 0 0 1 4 0"/></svg>
   </button>
   <button id="bHub" aria-label="Amis et messages">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M15.5 4.9a3.3 3.3 0 0 1 0 6.3M18.2 14.4A6.2 6.2 0 0 1 21.2 20"/></svg>
     <span id="hubBadge" class="hide">0</span>
+  </button>
+  <button id="bCvy" aria-label="Convoi : rouler à plusieurs">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#ff2bd6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h7l1-3h3l1 3h6"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/><path d="M5 11l2-4h4"/></svg>
   </button>
   <button id="bSet" aria-label="Paramètres">
     <svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6c.6.2 1.2.5 1.7.9l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.2 0 1.8l2 1.7-1.7 2.9-2.5-.9c-.5.4-1.1.7-1.7.9l-.5 2.6h-3.4l-.5-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.9-1.7-2.9 2-1.7a6 6 0 0 1 0-1.8l-2-1.7 1.7-2.9 2.5.9c.5-.4 1.1-.7 1.7-.9zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" transform="translate(0 1.2)"/></svg>
@@ -744,6 +749,7 @@ body.sim #simTag{display:flex}
 <div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
 <div id="hub" class="ui glass hide">
   <h3><button id="hubBack" class="icb bk hide" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><span id="hubTitle">Amis</span><button id="hubClose" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></h3>
+  <div id="hubTabs" class="seg" role="tablist"><button data-t="amis" type="button" role="tab">Amis</button><button data-t="msg" type="button" role="tab">Messages<span id="msgCnt" class="hide"></span></button></div>
   <div id="hubBody"></div>
   <div id="hubCompose" class="hide">
     <div class="kinds" id="kinds"><button data-k="text" class="on" type="button">Message</button><button data-k="police" type="button">Prudence</button><button data-k="danger" type="button">Danger</button><button data-k="info" type="button">Info</button></div>
@@ -2340,7 +2346,7 @@ async function loadMsgs(){
   const {data}=await sb.from("messages").select("*").order("created_at",{ascending:false}).limit(150);
   msgs=data||[];drawMsgMarkers();badge();
 }
-function badge(){const n=msgs.filter(m=>m.recipient===user?.id&&!m.read_at).length;$("hubBadge").textContent=n;$("hubBadge").classList.toggle("hide",!n);$("menuBadge").classList.toggle("hide",!n)}
+function badge(){const n=msgs.filter(m=>m.recipient===user?.id&&!m.read_at).length;$("hubBadge").textContent=n;$("hubBadge").classList.toggle("hide",!n);$("menuBadge").classList.toggle("hide",!n);const c=$("msgCnt");if(c){c.textContent=n;c.classList.toggle("hide",!n)}}
 // ---------- Petite fiche avec boutons (remplace confirm, qui ne marche pas toujours en appli) ----------
 function miniPop(ll,title,sub,btns){
   const box=el("div"),b=el("div","pp-b");box.append(el("div","pp-n",title));if(sub)box.append(el("div","pp-k",sub));
@@ -2835,7 +2841,7 @@ function cvShare(){
   else navigator.clipboard?.writeText(t+" "+url).then(()=>toast("Invitation copiée : colle-la dans ton groupe"),()=>toast("Code : "+CV.code));
 }
 function convoySection(){
-  const w=el("div");w.append(el("div","hsec","Convoi"));
+  const w=el("div");
   if(!CV){
     w.append(el("p","hint","Roulez à plusieurs : chacun voit les autres en direct, et tu es prévenu si quelqu'un décroche."));
     const f1=el("form","hin"),n=el("input");n.placeholder="Nom (ex : Sortie du dimanche)";n.maxLength=40;f1.append(n,el("button","hbtn p","Créer"));
@@ -2859,7 +2865,7 @@ function convoySection(){
   const q=el("button","hbtn quiet",cvLead()?"Terminer le convoi":"Quitter le convoi");q.onclick=cvLeave;bs.append(q);w.append(bs);
   return w;
 }
-$("cvOpen").onclick=()=>{$("hub").classList.remove("hide");renderHub()};
+$("cvOpen").onclick=()=>openHub("convoi");
 setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt()}},2000);
 new MutationObserver(()=>{if(CV)cvBarTxt()}).observe($("hub"),{attributes:true,attributeFilter:["class"]});
 // ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
@@ -2972,9 +2978,16 @@ async function readMsgsForAgent(de){
   markRead(unread.map(m=>m.id));
   return (unread.length?unread.length+" non lu(s). ":"Pas de nouveau message, voici les derniers. ")+pick.map(m=>pseudoOf(m.sender)+" ("+ago(m.created_at)+(m.lng!=null&&pos?", point à "+fmtD(dist(pos,[m.lng,m.lat])):"")+(m.kind!=="text"?", "+KLAB[m.kind]:"")+") : « "+String(m.body).replace(/[«»]/g,"\"")+" »").join(" | ");
 }
+// Trois espaces bien séparés : Amis (ta liste), Messages (tes conversations), Convoi (son propre bouton)
+let hubMode="amis";
+function openHub(mode){hubMode=mode;const h=$("hub");$("auth").classList.add("hide");$("set").classList.add("hide");h.classList.remove("hide");renderHub()}
 function renderHub(){
-  thread=null;$("hubTitle").textContent="Amis";$("hubBack").classList.add("hide");$("hubCompose").classList.add("hide");
+  thread=null;$("hubBack").classList.add("hide");$("hubCompose").classList.add("hide");
+  const cv=hubMode==="convoi";$("hubTitle").textContent=cv?"Convoi":"Amis";
+  $("hubTabs").classList.toggle("hide",cv||!user||!me||!!(user&&user.is_anonymous));
+  [...$("hubTabs").children].forEach(x=>{const on=x.dataset.t===hubMode;x.classList.toggle("on",on);x.setAttribute("aria-selected",on)});
   const B=$("hubBody");B.innerHTML="";
+  if(cv){if(!user){B.append(el("p","hsec","Connecte-toi d'abord (bouton profil) pour rouler en convoi, c'est gratuit."));return}B.append(convoySection());return}
   if(!user){B.append(el("p","hsec","Connecte-toi d'abord (bouton profil) pour avoir des amis et des messages."));return}
   if(!me){
     B.append(el("div","hsec","Choisis ton pseudo"),el("p",null,"3 à 20 caractères : lettres, chiffres, point, tiret, _. Tes potes l'utiliseront pour t'ajouter."));
@@ -2983,11 +2996,11 @@ function renderHub(){
       if(await savePseudo(p))renderHub()};
     return;
   }
+  if(hubMode==="msg"&&!user.is_anonymous)return renderMsgs(B);
   const head=el("div","hrow mecard"),hav=el("div","av",me.pseudo[0].toUpperCase()),htx=el("div","tx"),pts=el("span",null,user.is_anonymous?"Invité":"…");
   htx.append(el("b",null,me.pseudo),pts);head.append(hav,htx);B.append(head);
   if(!user.is_anonymous)sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data&&data.points?data.points+" point"+(data.points>1?"s":"")+" · "+data.reports+" signalement"+(data.reports>1?"s":""):"Signale un incident pour gagner tes premiers points"});
-  B.append(convoySection());
-  if(user.is_anonymous){B.append(el("p","hsec","Mode invité"),el("p",null,"Amis, messages et signalements demandent un compte gratuit (bouton profil)."));return}
+  if(user.is_anonymous){B.append(el("p","hsec","Mode invité"),el("p",null,"Amis, messages et signalements demandent un compte gratuit (bouton profil). Le convoi, lui, marche en invité : bouton Convoi du menu."));return}
   B.append(el("div","hsec","Ajouter un ami"));
   const f=el("form","hin"),i=el("input");i.placeholder="Pseudo de ton pote";i.autocomplete="off";const b=el("button","hbtn p","Ajouter");f.append(i,b);B.append(f);
   f.onsubmit=async e=>{e.preventDefault();const p=i.value.trim();if(!p)return;
@@ -3005,10 +3018,18 @@ function renderHub(){
   B.append(el("div","hsec","Mes amis"));
   if(!acc.length)B.append(el("p",null,"Pas encore d'amis. Ajoute un pote avec son pseudo : il doit avoir créé son compte Blip."));
   acc.forEach(x=>{const last=msgs.find(m=>m.sender===x.id||m.recipient===x.id),un=msgs.filter(m=>m.sender===x.id&&m.recipient===user.id&&!m.read_at).length;
-    const r=el("button","hrow"),a=el("div","av",nameOf(x)[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,last?(last.sender===user.id?"Toi : ":"")+last.body:"Aucun message"));
+    const r=el("button","hrow"),a=el("div","av",nameOf(x)[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,un?un+" nouveau"+(un>1?"x":"")+" message"+(un>1?"s":""):"Touche pour écrire"));
     r.append(a,t);if(un)r.append(el("div","dot"));r.onclick=()=>openThread(x.id);B.append(r)});
   if(out.length){B.append(el("div","hsec","En attente"));out.forEach(x=>B.append(el("p",null,x.pseudo+" n'a pas encore accepté")))}
 }
+function renderMsgs(B){
+  const conv=friends.filter(x=>x.status==="accepted").map(x=>({x,last:msgs.find(m=>m.sender===x.id||m.recipient===x.id),un:msgs.filter(m=>m.sender===x.id&&m.recipient===user.id&&!m.read_at).length})).filter(c=>c.last)
+    .sort((a,b)=>new Date(b.last.created_at)-new Date(a.last.created_at));
+  if(!conv.length){B.append(el("p","hint","Aucune conversation pour l'instant. Va dans Amis et touche un pote pour lui écrire."));return}
+  conv.forEach(({x,last,un})=>{const r=el("button","hrow"),a=el("div","av",nameOf(x)[0].toUpperCase()),t=el("div","tx");
+    t.append(el("b",null,nameOf(x)),el("span",null,(last.sender===user.id?"Toi : ":"")+(last.kind!=="text"?KLAB[last.kind]+" · ":"")+last.body));
+    const tm=el("small",null,ago(last.created_at));tm.style.cssText="margin-left:auto;color:var(--mute);white-space:nowrap;align-self:flex-start";
+    r.append(a,t,tm);if(un)r.append(el("div","dot"));r.onclick=()=>openThread(x.id);B.append(r)})}
 function openThread(id){thread=id;renderThread();markRead(msgs.filter(m=>m.sender===id&&m.recipient===user.id&&!m.read_at).map(m=>m.id))}
 function renderThread(){
   const f=friends.find(x=>x.id===thread);if(!f)return renderHub();
@@ -3027,7 +3048,9 @@ function renderThread(){
   B.scrollTop=B.scrollHeight;
 }
 $("apok").onclick=async()=>{if(await savePseudo($("apin").value)){$("apin").value=""}};
-$("bHub").onclick=()=>{const h=$("hub");if(h.classList.contains("hide")){$("auth").classList.add("hide");h.classList.remove("hide");renderHub()}else h.classList.add("hide")};
+$("bHub").onclick=()=>{const h=$("hub");if(h.classList.contains("hide")||hubMode==="convoi")openHub(hubMode==="msg"?"msg":"amis");else h.classList.add("hide")};
+$("bCvy").onclick=()=>{const h=$("hub");if(h.classList.contains("hide")||hubMode!=="convoi")openHub("convoi");else h.classList.add("hide")};
+$("hubTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;hubMode=b.dataset.t;renderHub()};
 $("hubClose").onclick=()=>$("hub").classList.add("hide");
 $("hubBack").onclick=()=>renderHub();
 $("kinds").onclick=e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;[...$("kinds").children].forEach(x=>x.classList.toggle("on",x===b));$("withPos").checked=kind==="police"||kind==="danger"};
@@ -3162,7 +3185,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797682934";
+const APP_VER="1797687115";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

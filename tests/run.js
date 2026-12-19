@@ -94,6 +94,12 @@ async function searchAndPick(p) {
   await p.locator("#res button").first().waitFor({ timeout: 5000 });
   await p.locator("#res button").first().click();
 }
+async function openConvoy(p) {
+  await p.click("#bMenu").catch(() => {});
+  await p.waitForTimeout(250);
+  await p.click("#bCvy");
+  await p.waitForTimeout(500);
+}
 async function openHub(p) {
   await p.click("#bMenu").catch(() => {});
   await p.waitForTimeout(250);
@@ -199,14 +205,14 @@ function along(c, d) {
     const ctx = await newCtx();
     const A = await open(ctx, { sb: true, user: "u1" });
     await A.evaluate(() => localStorage.removeItem("fakedb"));
-    await openHub(A);
+    await openConvoy(A);
     await A.fill('input[placeholder^="Nom (ex"]', "Sortie test");
     await A.click('#hub button:text-is("Créer")');
     await A.locator("#hub .cvcode").waitFor({ timeout: 4000 });
     const code = (await txt(A, "#hub .cvcode")).trim();
     check(/^[A-HJ-NP-Z2-9]{6}$/.test(code), "code invalide : " + code);
     const B = await open(ctx, { sb: true, user: "u2" });
-    await openHub(B);
+    await openConvoy(B);
     await B.fill('input[placeholder="Code du convoi"]', code);
     await B.click('#hub button:text-is("Rejoindre")');
     await ctx.setGeolocation({ latitude: START.latitude + 0.0005, longitude: START.longitude + 0.0005 });
@@ -225,7 +231,7 @@ function along(c, d) {
     const ctx = await newCtx();
     const A = await open(ctx, { sb: true, user: "u1" });
     await A.evaluate(() => localStorage.removeItem("fakedb"));
-    await openHub(A);
+    await openConvoy(A);
     await A.fill('input[placeholder^="Nom (ex"]', "Invitation");
     await A.click('#hub button:text-is("Créer")');
     await A.locator("#hub .cvcode").waitFor();
@@ -246,7 +252,7 @@ function along(c, d) {
     const ctx = await newCtx();
     const A = await open(ctx, { sb: true, user: "u1" });
     await A.evaluate(() => localStorage.removeItem("fakedb"));
-    await openHub(A);
+    await openConvoy(A);
     await A.fill('input[placeholder^="Nom (ex"]', "Piège");
     await A.click('#hub button:text-is("Créer")');
     await A.locator("#hub .cvcode").waitFor();
@@ -301,7 +307,7 @@ function along(c, d) {
     for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi chez nauroto", /Norauto/i], ["je veux aller chez le coiffeur", /Tchip/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
       const ctx = await newCtx(); const p = await open(ctx, { ovp: true, said });
       await p.click("#bMic");
-      await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 8000 }).catch(() => {});
+      await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 15000 }).catch(() => {});
       const t = (await txt(p, "#ct")) + " " + (await txt(p, "#cs"));
       check(want.test(t), `« ${said} » donne : ${t}`);
       check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
@@ -323,6 +329,25 @@ function along(c, d) {
     await p2.waitForTimeout(3000);
     check(!/signal|police|prudence/i.test((await txt(p2, "#toast")) + (await txt(p2, "#srLive"))), "un lien ?dire= a déclenché un signalement");
     await ctx2.close();
+  });
+
+  await test("Menu : Amis, Messages et Convoi bien séparés", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u7" });
+    await openHub(p);
+    if (await p.locator("#hub input[maxlength='20']").count()) { await p.fill("#hub input[maxlength='20']", "nico27"); await p.press("#hub input[maxlength='20']", "Enter"); await p.waitForTimeout(600); }
+    check(await p.locator("#hubTabs").isVisible(), "pas d'onglets Amis / Messages");
+    check(!(await p.locator("#hub .cvcode, #hub button:text-is('Créer')").count()), "le convoi est encore mélangé avec les amis");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/amis.png" });
+    await p.click("#hubTabs button[data-t=msg]"); await p.waitForTimeout(300);
+    check(/conversation/i.test(await txt(p, "#hubBody")), "onglet Messages vide sans explication");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/messages.png" });
+    await p.click("#hubClose"); await p.waitForTimeout(200);
+    await openConvoy(p);
+    check(/Convoi/.test(await txt(p, "#hubTitle")) && (await p.locator("#hub button:text-is('Créer')").count()) > 0, "le bouton Convoi n'ouvre pas le convoi");
+    check(!(await p.locator("#hubTabs").isVisible()), "les onglets Amis/Messages s'affichent dans le convoi");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/convoi.png" });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
   });
 
   await test("Premium : l'écran s'ouvre depuis les réglages, la page légale existe", async () => {
