@@ -1151,7 +1151,7 @@ function onPos(ll,hd,spd){
   if(hd!=null&&!isNaN(hd)&&(spd==null||spd>0.8))heading=hd;
   else if(prev&&dist(prev,ll)>3)heading=brg(prev,ll);
   if(!meM._map)meM.setLngLat(ll).setRotation(heading).addTo(map);
-  if(first){first=false;disp=ll.slice();dispH=heading;if(!dest){follow=true;camK=1;camZ=null;camNow(true)}hideSplash()}
+  if(first){first=false;disp=ll.slice();dispH=heading;if(!dest){follow=true;camK=1;camZ=null;camNow(true)}hideSplash();setTimeout(()=>{try{gazetteer()}catch(e){}},5000)}
   if(Date.now()-lastSave>10000){lastSave=Date.now();try{localStorage.setItem("blip-last",JSON.stringify([+ll[0].toFixed(5),+ll[1].toFixed(5)]))}catch(e){}}
   recBtn();
   if(spd!=null&&spd>=0)curSpeed=spd;else if(prev&&lastPT){const dt=(Date.now()-lastPT)/1000;if(dt>0.3)curSpeed=dist(prev,ll)/dt}
@@ -1363,12 +1363,16 @@ async function route(fit){
     const u=`https://router.project-osrm.org/route/v1/driving/${pos[0]},${pos[1]};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true&alternatives=${nav?"false":"3"}${brgP}`;
     const j=await getJSON(u,10000,1);
     if(j.code!=="Ok"||!j.routes.length)throw new Error(j.code==="NoRoute"?"noroute":"no route");
-    const rs=j.routes;
+    const rs=j.routes.slice();
+    // Le serveur gratuit ne renvoie souvent qu'un seul trajet sur les petites distances :
+    // on en cherche d'autres en forçant un passage de chaque côté, comme Waze en propose.
+    if(!nav&&rs.length<3&&dist(pos,dest)>2500){const more=await viaAlts(rs);if(dest&&more.length)rs.push(...more)}
     const pen=rt=>rt.legs[0].steps.reduce((a,st)=>a+((st.intersections||[]).some(x=>(x.classes||[]).some(c=>ex.includes(c)))?st.distance:0),0);
     const fast=rs.slice().sort((a,b)=>a.duration-b.duration)[0];
     const short=rs.slice().sort((a,b)=>a.distance-b.distance)[0];
     const opts=[{k:"fast",lab:"Le plus rapide",rt:fast}];
     if(short!==fast)opts.push({k:"short",lab:"Le plus court",rt:short});
+    rs.filter(rt=>rt!==fast&&rt!==short).sort((a,b)=>a.duration-b.duration).slice(0,Math.max(0,3-opts.length)).forEach((rt,i)=>opts.push({k:"alt"+i,lab:viaName(rt,fast),rt}));
     if(ex.length){
       const best=rs.map(rt=>({rt,p:pen(rt)})).sort((a,b)=>a.p-b.p||a.rt.duration-b.rt.duration)[0];
       const word=ex.map(e=>({toll:"péages",motorway:"autoroutes",ferry:"ferries"}[e])).join(", ");
@@ -1387,6 +1391,30 @@ async function route(fit){
     const row=el("div");row.style.display="flex";row.append(rb,xb);$("cs").append(row);
   }
 }
+// Trajets de rechange : un point de passage à gauche puis à droite du milieu du trajet.
+// On ne garde que ceux qui sont vraiment différents (moins de 70 % de route commune)
+// et pas absurdes (au plus 40 % plus longs en temps, sans demi-tour).
+async function viaAlts(rs){
+  const base=rs[0],c=base.geometry.coordinates,D=dist(pos,dest),kx=111320*Math.cos(pos[1]*Math.PI/180);
+  const ang=Math.atan2((dest[1]-pos[1])*110540,(dest[0]-pos[0])*kx),brg=Math.round((450-ang*180/Math.PI)%360),mid=c[Math.floor(c.length/2)];
+  const v0=base.distance/base.duration,out=[],samp=rt=>rt.geometry.coordinates.filter((_,i,a)=>i%Math.max(1,Math.floor(a.length/120))===0);
+  const shared=(a,b)=>{const B=samp(b),A=samp(a);return A.filter(p=>B.some(q=>dist(p,q)<40)).length/Math.max(1,A.length)};
+  for(const k of [.12,.25]){
+    const vias=[1,-1].map(sg=>{const a=ang+sg*Math.PI/2,off=Math.max(800,Math.min(25000,D*k));return [mid[0]+Math.cos(a)*off/kx,mid[1]+Math.sin(a)*off/110540]});
+    // le passage forcé se fait dans le sens du trajet (bearings) : sinon il tombe dans une impasse et fait demi-tour
+    const got=await Promise.all(vias.map(v=>getJSON(`https://router.project-osrm.org/route/v1/driving/${pos[0]},${pos[1]};${v[0].toFixed(5)},${v[1].toFixed(5)};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true&waypoints=0;2&continue_straight=true&bearings=;${brg},70;&radiuses=;800;`,7000,0).catch(()=>null)));
+    for(const j of got){const rt=j&&j.code==="Ok"&&j.routes&&j.routes[0];if(!rt||!rt.legs||rt.legs.length!==1)continue;
+      if(rt.duration>base.duration*1.35+240)continue;                 // pas un détour absurde
+      if(rt.distance/rt.duration<v0*.6)continue;                       // pas une boucle dans les petites rues
+      if(rt.legs[0].steps.some(st=>st.maneuver&&st.maneuver.modifier==="uturn"))continue;
+      if([...rs,...out].some(o=>shared(rt,o)>.7))continue;             // vraiment un autre chemin
+      out.push(rt)}
+    if(out.length>=2||!dest)break}
+  return out}
+// « Par D1029 » : la route que ce trajet emprunte le plus et que le plus rapide ne prend pas
+function viaName(rt,ref){const used=new Set(ref.legs[0].steps.map(s=>s.ref||s.name).filter(Boolean)),m=new Map();
+  rt.legs[0].steps.forEach(s=>{const n=(s.ref||s.name||"").split(";")[0].trim();if(n&&!used.has(s.ref||s.name))m.set(n,(m.get(n)||0)+s.distance)});
+  let b=null;m.forEach((v,k)=>{if(!b||v>b[1])b=[k,v]});return b&&b[1]>300?"Par "+b[0]:"Autre trajet"}
 // fetch JSON avec délai max et nouvel essai (les serveurs gratuits saturent parfois quelques secondes)
 async function getJSON(u,ms=10000,retries=0){
   for(let a=0;;a++){
@@ -1761,8 +1789,28 @@ const CATS=[
   {w:["medecin","docteur"],q:'["amenity"="doctors"]',n:"médecin"},
   {w:["tabac"],q:'["shop"="tobacco"]',n:"tabac"}
 ];
-const FILL=new Set("ok bon alors dis hey mets met mettre moi nous un une le la les l point points pour vers a au aux place pose ajoute trouve trouver cherche emmene amene guide conduis va aller je veux voudrais on direction destination itineraire jusqu lance go de du des s il te plait stp svp".split(" "));
+const FILL=new Set("ok bon alors dis hey mets met mettre moi nous un une le la les l point points pour vers a au aux place pose ajoute vas y veux voudrais trouve trouver cherche emmene emmener amene amener ramene ramener ramenes emmenes ramenez emmenez guide conduis va aller je veux voudrais on direction destination itineraire jusqu lance go de du des s il te plait stp svp".split(" "));
 const FUELS={any:["Peu importe",null],e10:["SP95-E10","fuel:e10"],sp98:["SP98","fuel:octane_98"],sp95:["SP95","fuel:octane_95"],diesel:["Gazole","fuel:diesel"],e85:["E85 (bioéthanol)","fuel:e85"],gpl:["GPL","fuel:lpg"]};
+// Un lieu précis par son nom (« Café de Paris », « Bar de la Mairie ») autour de toi, toutes
+// catégories confondues : sinon « café » ferait partir vers le café le plus proche.
+async function namedNear(q,words,cat){
+  const w=words.slice().sort((a,b)=>b.length-a.length)[0];if(!w||!pos)return null;
+  const acc={a:"[aàâä]",e:"[eéèêë]",i:"[iîï]",o:"[oôö]",u:"[uùûü]",c:"[cç]"};
+  const rx=w.replace(/[^a-z0-9]/g,"").replace(/[aeiouc]/g,x=>acc[x]);if(rx.length<3)return null;
+  const key=words.join(" "),f=cat?cat.q:"",A=`(around:25000,${pos[1]},${pos[0]})`;
+  const j=await overpass(`[out:json][timeout:20];(nwr${f}["name"~"${rx}",i]${A};nwr${f}["brand"~"${rx}",i]${A};);out center 120;`,7000);
+  let best=null;
+  for(const e of j.elements||[]){const t=e.tags||{},n=t.name||t.brand,ll=e.lon!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null;
+    // un commerce ou un lieu, pas une rue ni un village qui porte le même nom
+    if(!n||!ll||!(t.shop||t.amenity||t.tourism||t.leisure||t.craft||t.office||t.healthcare))continue;
+    // « Carrefour » tout court = le magasin, pas sa station, son parking ou son distributeur
+    const side=!cat&&/^(fuel|parking|atm|charging_station|vending_machine|parcel_locker|car_wash)$/.test(t.amenity||"")?.6:1;
+    // le nom dit est un mot entier du nom du lieu (« Carrefour » dans « Carrefour Market ») : très bon signe
+    const whole=[n,t.brand||""].some(x=>(" "+norm(x)+" ").includes(" "+key+" "))?.9:0;
+    const s=Math.max(simil(q,n),simil(key,n),t.brand?simil(key,t.brand):0,whole)*side,d=dist(pos,ll),sc=s-Math.min(d,25000)/25000*.2;
+    if(s>=.6&&(!best||sc>best.sc))best={ll,d,name:n+(cat&&t.brand&&!norm(n).includes(norm(t.brand))?" ("+t.brand+")":""),sc,s}}
+  if(!best&&cat)return namedNear(q,words,null);
+  return best}
 async function nearest(cat){
   if(cat.n==="station-service"&&cfg.fuel!=="any"&&!cat.f){const t=FUELS[cfg.fuel][1];const b=await nearest({...cat,f:1,q:cat.q+'["'+t+'"="yes"]',n:"station "+FUELS[cfg.fuel][0]});if(b)return b}
   for(const r of [3000,15000,50000]){
@@ -1782,17 +1830,28 @@ async function nearest(cat){
 function simil(a,b){a=norm(a).replace(/ /g,"");b=norm(b).replace(/ /g,"");if(!a||!b)return 0;if(a===b)return 1;
   const bg=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const k=s.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return m};
   const A=bg(a),B=bg(b);let n=0;A.forEach((c,k)=>{n+=Math.min(c,B.get(k)||0)});return 2*n/Math.max(1,a.length+b.length-2)}
+// Lieux-dits, hameaux, fermes autour de toi (20 km), chargés une fois : la voix écorche
+// les petits noms, et on les reconnaît mieux en comparant à la liste des lieux proches.
+let gaz=null;
+function gazetteer(){
+  if(gaz&&dist(gaz.at,pos)<8000)return gaz.p;
+  const at=pos.slice(),p=overpass(`[out:json][timeout:25];nwr["place"~"^(city|town|village|hamlet|isolated_dwelling|locality|neighbourhood|suburb|quarter|farm|square)$"]["name"](around:20000,${at[1]},${at[0]});out center 3000;`,12000)
+    .then(j=>(j.elements||[]).map(e=>({name:e.tags.name,ll:e.lon!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null,kind:e.tags.place})).filter(x=>x.ll))
+    .catch(()=>{gaz=null;return []});
+  gaz={at,p};return p}
 async function findPlace(q){
   const at=`&lat=${pos[1].toFixed(4)}&lon=${pos[0].toFixed(4)}`,c=[];
   const add=(ll,name,sub)=>{ll=[+ll[0],+ll[1]];if(name&&isFinite(ll[0])&&isFinite(ll[1]))c.push({ll,name,sub:sub||"",d:dist(pos,ll)})};
   const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
   const tries=[q];const glued=q.replace(/ /g,"");if(glued!==q&&q.split(" ").length<=3)tries.push(glued);
+  const ign=get("https://data.geopf.fr/geocodage/search?index=poi&limit=8"+at+"&q="+encodeURIComponent(q)).then(fr=>{if(fr)(fr.features||[]).forEach(f=>{const p=f.properties||{},n=[].concat(p.name||[])[0];if(n)add(f.geometry&&f.geometry.coordinates||[],n,[].concat(p.city||[])[0]||"")})});
+  const loc=Promise.race([gazetteer(),new Promise(r=>setTimeout(()=>r([]),6000))]).then(L=>L.forEach(x=>{if(simil(q,x.name)>=.45)add(x.ll,x.name,"")}));
   await Promise.all(tries.map(async t=>{
     const e=encodeURIComponent(t);
     const [ph,fr]=await Promise.all([get("https://photon.komoot.io/api/?limit=5&lang=fr"+at+"&q="+e),get("https://data.geopf.fr/geocodage/search?limit=5"+at+"&q="+e)]);
     if(ph)photonRows(ph).forEach(r=>add(r.ll,r.name,r.sub));
     if(fr)(fr.features||[]).forEach(f=>{const p=f.properties||{};add(f.geometry&&f.geometry.coordinates||[],p.name||p.label,[p.postcode,p.city&&p.city!==p.name?p.city:""].filter(Boolean).join(" ")||p.context)});
-  }));
+  }).concat([ign,loc]));
   if(!c.some(x=>simil(q,x.name)>=.5)){try{const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
     const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
     j.forEach(r=>{const parts=String(r.display_name).split(", ");add([r.lon,r.lat],r.name||parts[0],parts.slice(1,3).join(", "))})}catch(e){}}
@@ -1801,11 +1860,13 @@ async function findPlace(q){
   for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);const sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);if(sc>bs){bs=sc;best=x}}
   return best&&bs>=.2?best:null;
 }
+// Le micro de l'iPhone entend souvent « même moi » ou « m'emmène » pour « emmène-moi »
+const fixSaid=s=>s.replace(/^(?:(?:ok|bon|alors|ouais|oui|eh|hey|lucia|lucie|dis)\s+)*(?:meme|mene|m emmene|m amene|emene|en mene|et mene|aime ne|emmene|amene|ramene)[sz]? (?:moi|nous)\b/,"emmene moi");
 async function command(raw,onlyDest){
   last="";
-  const s=norm(raw);
+  const s=fixSaid(norm(raw));
   if(!pos){toast("Place d'abord ta position (GPS ou touche la carte)");say("Erreur : je ne connais pas encore ta position");return last}
-  const go=/\b(emmene|amene|guide|conduis|lance|demarre)\b/.test(s);
+  const go=/\b(r?amene[rsz]?|emmene[rsz]?|guide|conduis|lance|demarre)\b/.test(s);
   // enregistrer : "enregistre ce point comme chez Mathéo"
   const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
   if(sv&&!onlyDest){const ll=(/\b(ici|endroit|position|je suis|ou je suis)\b/.test(s)||!dest)?pos:dest;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
@@ -1825,7 +1886,18 @@ async function command(raw,onlyDest){
   else{
     const near=/\b(plus proche|proche|pres|autour|a cote)\b/.test(q);
     const cat=CATS.find(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")));
-    if(cat&&(near||q.split(" ").length<=3)){
+    const STOP=new Set("le la les l de du des d plus proche pres autour a cote un une".split(" "));
+    const extra=cat&&!near?q.split(" ").filter(x=>x.length>2&&!STOP.has(x)&&!FILL.has(x)&&!CATS.some(c=>c.w.some(y=>y.split(" ").includes(x)))&&!/^(garde|ouvert|ouverte|ouverts|nuit|dimanche|moins|cher|chere|bon|bonne|pas)$/.test(x)):[];
+    if(extra.length){
+      // « café de Paris » : c'est un nom, pas « un café »
+      card("Recherche…",q,false);
+      let b=null;try{b=await namedNear(q,extra,cat)}catch(e){}
+      if(!b){try{const f=await findPlace(q);if(f&&f.d<50000&&simil(q,f.name)>=.55)b=f}catch(e){}}
+      let alt="";
+      if(!b){try{b=await nearest(cat);if(b)alt="Je ne trouve pas « "+q+" ». Le plus proche : "}catch(e){}}
+      if(!b){card("Introuvable","« "+q+" » : je ne le trouve pas près de toi.",false);say("Erreur : je ne trouve pas « "+q+" » près de toi");return last}
+      done=await setDest(b.ll,b.name);say((alt||"Point placé : ")+b.name+", à "+fmtD(b.d).replace(",",".").replace("km","kilomètres").replace(" m"," mètres"));
+    }else if(cat&&(near||q.split(" ").length<=3)){
       card("Recherche…",cat.n+" la plus proche",false);
       try{const b=await nearest(cat);
         if(!b){card("Rien trouvé","Rien pour « "+cat.n+" » dans un rayon de 50 km.",false);say("Erreur : je n'ai rien trouvé pour "+cat.n+" à moins de 50 kilomètres");return last}
@@ -1834,7 +1906,10 @@ async function command(raw,onlyDest){
     }else{
       card("Recherche…",q,false);
       try{
-        const b=await findPlace(q);
+        const STW=new Set("le la les l de du des d a au aux un une en sur".split(" ")),ws=q.split(" ").filter(x=>x.length>2&&!STW.has(x));
+        const [g,nm]=await Promise.all([findPlace(q).catch(()=>null),ws.length&&ws.length<=4?namedNear(q,ws,null).catch(()=>null):null]);
+        // « Carrefour », « Leclerc », « Café de Paris » : le magasin le plus proche qui porte ce nom
+        const gs=g?simil(q,g.name):0,b=nm&&nm.s>=.8&&(!g||nm.s>gs+.05||(nm.s>=gs-.05&&nm.d<g.d))?nm:g;
         if(!b){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : je ne trouve pas « "+q+" ». Précise peut-être la ville");return last}
         done=await setDest(b.ll,b.name);
         say("Point placé : "+b.name+(b.d>150000?", "+(b.sub||"")+", à "+Math.round(b.d/1000)+" kilomètres. Vérifie que c'est le bon endroit":""));
@@ -1889,7 +1964,7 @@ function remainText(){
 }
 async function luciaLocal(raw){
   raw=String(raw).replace(/^\s*(?:(?:hey|eh|ok|alors|bon|ouais|oui|dis lucia|lucia|lucie|s['’ ]?il (?:te|vous) pla[iî]t|stp|svp|tu peux|est[- ]ce que tu peux|peux[- ]tu|on va|il faut|faudrait|je veux|j['’ ]?aimerais|je voudrais)[\s,!.]+)+/i,"");
-  const s=norm(raw);if(!s)return false;
+  const s=fixSaid(norm(raw));if(!s)return false;
   // merci / fin
   if(/^(merci|c est bon|ok merci|ca marche|parfait|super)\b/.test(s)&&s.split(" ").length<=4){luciaSay(["Avec plaisir.","De rien, bonne route.","Pas de souci."][Math.floor(Math.random()*3)]);return true}
   // arrêter / effacer
@@ -1913,7 +1988,9 @@ async function luciaLocal(raw){
   // essence la moins chère
   if(/\b(moins chere?|pas chere?|meilleur prix|moins cher)\b/.test(s)&&/\b(essence|station|carburant|gazole|gasoil|diesel|sp98|sp95|e10|e85|gpl|plein)\b/.test(s)){
     const k=/gazole|gasoil|diesel/.test(s)?"diesel":/sp98|98/.test(s)?"sp98":/sp95|95/.test(s)?"sp95":/e10/.test(s)?"e10":/e85|ethanol/.test(s)?"e85":/gpl/.test(s)?"gpl":null;
-    luciaSay(String(await cheapestFuel(k)).replace(/^Erreur ?: ?/,""));return true}
+    const r=String(await cheapestFuel(k));luciaSay(r.replace(/^Erreur ?: ?/,""));
+    if(!/^Erreur/.test(r)&&R&&!nav&&/\b(r?amene|emmene|guide|conduis|va|allons|allez|on y va|go|direction|aller)\b/.test(s)){if(fake)startSim();startNav()}
+    return true}
   if(/\b(parking|me garer|stationner|ou je me gare|place pour me garer)\b/.test(s)&&!/\b(plus proche de moi|ici)\b/.test(s)&&dest){
     const p=await openParking();if(p)speak("Le plus proche : "+p.name+", à "+fmtD(p.d).replace("km"," kilomètres").replace(" m"," mètres")+" de l'arrivée"+(p.fee?", "+p.fee:"")+". Choisis dans la liste.");return true}
   // partage du trajet
@@ -1958,7 +2035,7 @@ async function luciaLocal(raw){
   // lancer la navigation
   if(/^(go|c est parti|on y va|en route|lance|demarre)\b/.test(s)&&s.split(" ").length<=4){if(!R){luciaSay("Il me faut d'abord une destination.");return true}if(fake)startSim();startNav();luciaSay("C'est parti.");return true}
   // signalements, enregistrements, destinations : moteur de commandes existant
-  const isDest=destPart||/\b(emmene|amene|guide|conduis|mets (moi )?un point|place un point|trouve|ou est|plus proche|itineraire|chemin|enregistre|sauvegarde|memorise|police|flics?|keufs?|controle|radar|danger|accident|objet|travaux|chantier|verglas|brouillard|panne|fermee|barree|obstacle|zone de danger|flash)\b/.test(s);
+  const isDest=destPart||/\b(r?amene[rsz]?|emmene[rsz]?|vas y|je (?:veux|voudrais|dois|vais) (?:aller )?(?:a|au|aux|chez|vers)|aller (?:a|au|aux|chez|vers)|on va (?:a|au|aux|chez)|direction|guide|conduis|mets (moi )?un point|place un point|trouve|ou est|plus proche|itineraire|chemin|enregistre|sauvegarde|memorise|police|flics?|keufs?|controle|radar|danger|accident|objet|travaux|chantier|verglas|brouillard|panne|fermee|barree|obstacle|zone de danger|flash)\b/.test(s);
   let q=s.split(" ");while(q.length>1&&FILL.has(q[0]))q.shift();q=q.join(" ");
   const cat=CATS.some(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")))&&q.split(" ").length<=4;
   // un nom de lieu dit tout seul (« Carrefour Market de Guise », « Saint-Quentin »)
@@ -3052,7 +3129,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797681300";
+const APP_VER="1797682634";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

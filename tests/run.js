@@ -19,6 +19,14 @@ const START = { latitude: 49.8986, longitude: 3.6296 }; // Guise
 const PHOTON_FAR = JSON.stringify({ features: [{ geometry: { coordinates: [5.15, 46.27] }, properties: { name: "Le Quiny", city: "Saint-Jean-sur-Reyssouze", postcode: "01560", country: "France" } }] });
 const GEOPF = JSON.stringify({ features: [{ geometry: { coordinates: [3.5486, 49.8892] }, properties: { name: "Macquigny", postcode: "02120", city: "Macquigny", label: "Macquigny" } }] });
 const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
+// Overpass : le Café de Paris (par son nom), et un autre café plus près (catégorie « café »)
+const OVP_NAMED = JSON.stringify({ elements: [{ type: "node", lat: 49.9010, lon: 3.6335, tags: { name: "Café de Paris", amenity: "bar" } }, { type: "node", lat: 49.90, lon: 3.70, tags: { name: "Rue de Paris" } }] });
+const OVP_CAFE = JSON.stringify({ elements: [{ type: "node", lat: 49.8990, lon: 3.6300, tags: { name: "Le Balto", amenity: "cafe" } }] });
+// « Carrefour » : une rue (à ignorer), le Carrefour Market, et sa station essence
+const OVP_CARREFOUR_FUEL = JSON.stringify({ elements: [{ type: "node", lat: 49.9070, lon: 3.6420, tags: { amenity: "fuel", brand: "Carrefour", name: "Station Carrefour" } }] });
+const OVP_CARREFOUR = JSON.stringify({ elements: [{ type: "way", center: { lat: 49.8990, lon: 3.6310 }, tags: { highway: "residential", name: "Rue du Carrefour" } }, { type: "node", lat: 49.9065, lon: 3.6410, tags: { shop: "supermarket", brand: "Carrefour Market", name: "Carrefour Market" } }, JSON.parse(OVP_CARREFOUR_FUEL).elements[0]] });
+// Lieux-dits autour de Guise (pour la voix qui écorche les petits noms)
+const OVP_PLACES = JSON.stringify({ elements: [{ type: "node", lat: 49.9205, lon: 3.6012, tags: { place: "hamlet", name: "Haudreville" } }, { type: "node", lat: 49.885, lon: 3.66, tags: { place: "locality", name: "La Bussière" } }] });
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".txt": "text/plain" };
 
@@ -55,6 +63,7 @@ async function open(ctx, opts = {}) {
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
+    if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /"place"~/.test(q) ? OVP_PLACES : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
     return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
   });
@@ -67,6 +76,10 @@ async function open(ctx, opts = {}) {
     if (!o.firstRun) localStorage.setItem("blip-onb", "1");
     if (o.user && !sessionStorage.getItem("t-init")) { sessionStorage.setItem("t-init", 1); localStorage.setItem("fake-user", JSON.stringify({ id: o.user, email: o.user + "@test" })); }
   }, { user: opts.user, firstRun: opts.firstRun });
+  if (opts.said) await p.addInitScript((t) => { // faux micro : il entend la phrase donnée, puis se ferme
+    window.webkitSpeechRecognition = class extends EventTarget { start() { setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: t }]] }); setTimeout(() => this.onend && this.onend(), 30); }, 300); } stop() {} abort() {} };
+    window.SpeechRecognition = undefined;
+  }, opts.said);
   await p.goto(BASE + "index.html" + (opts.query || ""));
   await p.waitForFunction(() => !document.getElementById("splash"), null, { timeout: 8000 });
   await p.waitForTimeout(800);
@@ -280,6 +293,18 @@ function along(c, d) {
     }
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
+  });
+
+  await test("Voix : un lieu par son nom (Café de Paris, Carrefour, station Carrefour), pas « le café le plus proche »", async () => {
+    for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
+      const ctx = await newCtx(); const p = await open(ctx, { ovp: true, said });
+      await p.click("#bMic");
+      await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 8000 }).catch(() => {});
+      const t = (await txt(p, "#ct")) + " " + (await txt(p, "#cs"));
+      check(want.test(t), `« ${said} » donne : ${t}`);
+      check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+      await ctx.close();
+    }
   });
 
   await test("Raccourci Siri : Blip ouvert avec ?dire=maquigny → guidage vers Macquigny", async () => {
