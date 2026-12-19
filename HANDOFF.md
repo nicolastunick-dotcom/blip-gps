@@ -37,7 +37,9 @@
 - Lucia : destinations lointaines (ex. Amsterdam). Lieu introuvable mais ville connue → centre-ville, et elle le dit. « Quartier rouge » n'existe pas sur la carte (c'est « de Wallen » / « red light district »).
 - Code rangé par 3 agents : sommaire du JS, CSS raccourci (693 → 508 lignes, rendu identique), tests en sections avec helpers, README réécrit. Skill `ponytail` installé.
 - **Talkie-walkie des convois** : bouton rond cyan en bas à gauche (en face du micro de Lucia), visible seulement dans un convoi. On reste appuyé pour parler, on relâche pour envoyer. Le mains libres de Lucia est mis en pause pendant ce temps (il gardait le micro → « micro refusé » à tort). Message vocal de 15 s maximum envoyé sur le canal privé du convoi (réservé aux membres par les règles Supabase déjà en place), sans aucun stockage. La musique baisse pendant la lecture (mode audio « transient »). Pas encore testé sur un vrai iPhone.
-- 32/32 tests.
+- Talkie, bug iPhone « Micro occupé » : l'audio était en mode « annonce » (transient), où iOS interdit le micro. On passe en mode micro AVANT de le demander, avec un 2e essai.
+- Lucia : une vraie ville au nom exact (Amsterdam) bat un hameau/bar homonyme tout près (bug vu : « Amsterdam » à 53 km dans l'Aisne).
+- 32/32 tests (« Voix : lieux » reste parfois instable : le relancer seul).
 
 ## À faire / en attente
 - Nicolas : tester le talkie à deux iPhones (le son arrive-t-il, la musique baisse-t-elle, message pas « trop long » à 15 s).

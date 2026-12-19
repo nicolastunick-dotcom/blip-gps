@@ -1818,7 +1818,7 @@ async function nomi(url){
 }
 function photonRows(j){return (j.features||[]).map(f=>{const p=f.properties||{},c=f.geometry.coordinates;
   const street=p.street?(p.housenumber?p.housenumber+" ":"")+p.street:"";
-  return{ll:[+c[0],+c[1]],name:p.name||street||p.city||"Lieu",sub:[p.name?street:"",p.postcode&&p.city?p.postcode+" "+p.city:(p.city||p.county||""),p.country!=="France"?p.country:""].filter(Boolean).join(", ")}})}
+  return{ll:[+c[0],+c[1]],big:/^(city|town)$/.test(p.osm_value||p.type),name:p.name||street||p.city||"Lieu",sub:[p.name?street:"",p.postcode&&p.city?p.postcode+" "+p.city:(p.city||p.county||""),p.country!=="France"?p.country:""].filter(Boolean).join(", ")}})}
 async function search(v){
   const key=v.toLowerCase()+"|"+(pos?pos.map(x=>x.toFixed(1)).join(","):"");
   let rows=sCache.get(key);
@@ -2101,7 +2101,7 @@ function gazetteer(){
   gaz={at,p};return p}
 async function findPlace(q,noCity){
   const at=`&lat=${pos[1].toFixed(4)}&lon=${pos[0].toFixed(4)}`,c=[];
-  const add=(ll,name,sub)=>{ll=[+ll[0],+ll[1]];if(name&&isFinite(ll[0])&&isFinite(ll[1]))c.push({ll,name,sub:sub||"",d:dist(pos,ll)})};
+  const add=(ll,name,sub,big)=>{ll=[+ll[0],+ll[1]];if(name&&isFinite(ll[0])&&isFinite(ll[1]))c.push({ll,name,sub:sub||"",big,d:dist(pos,ll)})};
   const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
   const tries=[q];const glued=q.replace(/ /g,"");if(glued!==q&&q.split(" ").length<=3)tries.push(glued);
   const ign=get("https://data.geopf.fr/geocodage/search?index=poi&limit=8"+at+"&q="+encodeURIComponent(q)).then(fr=>{if(fr)(fr.features||[]).forEach(f=>{const p=f.properties||{},n=[].concat(p.name||[])[0];if(n)add(f.geometry&&f.geometry.coordinates||[],n,[].concat(p.city||[])[0]||"")})});
@@ -2109,7 +2109,7 @@ async function findPlace(q,noCity){
   await Promise.all(tries.map(async t=>{
     const e=encodeURIComponent(t);
     const [ph,fr]=await Promise.all([get("https://photon.komoot.io/api/?limit=5&lang=fr"+at+"&q="+e),get("https://data.geopf.fr/geocodage/search?limit=5"+at+"&q="+e)]);
-    if(ph)photonRows(ph).forEach(r=>add(r.ll,r.name,r.sub));
+    if(ph)photonRows(ph).forEach(r=>add(r.ll,r.name,r.sub,r.big));
     if(fr)(fr.features||[]).forEach(f=>{const p=f.properties||{};add(f.geometry&&f.geometry.coordinates||[],p.name||p.label,[p.postcode,p.city&&p.city!==p.name?p.city:""].filter(Boolean).join(" ")||p.context)});
   }).concat([ign,loc]));
   if(!c.some(x=>simil(q,x.name)>=.5)){try{const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
@@ -2124,7 +2124,9 @@ async function findPlace(q,noCity){
   let best=null,bs=0;
   for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);let sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);
     if(qw.length>=2&&cover(x)>=1)sc=Math.max(sc,(.5+.3*s)*(x.d<150000?1:.95));
-    else if(qw.length>=2&&inCity(x))sc=Math.max(sc,.35+.3*s);if(sc>bs){bs=sc;best=x}}
+    else if(qw.length>=2&&inCity(x))sc=Math.max(sc,.35+.3*s);
+    // une vraie ville au nom exact bat un lieu-dit ou un bar du même nom tout près (« Amsterdam »)
+    if(x.big&&s>=.85)sc=Math.max(sc,s*(.9+.1*near(x.d)));if(sc>bs){bs=sc;best=x}}
   if(best&&bs>=.2)return best;
   // Lieu introuvable (« quartier rouge » n'est le nom de rien sur la carte) mais la ville l'est : on va au centre-ville
   if(!noCity&&qw.length>=2)for(const k of [qw.slice(-1),qw.slice(-2),qw.slice(0,1)]){const cq=k.join(" ");
@@ -2399,7 +2401,7 @@ let agentGen=0;
 // Bip court. Le lecteur est refermé juste après : un lecteur resté ouvert faisait de Blip le
 // « lecteur en cours » de l'iPhone (centre de contrôle) et empêchait la musique de reprendre.
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.18);o.connect(g).connect(a.destination);
-  const shut=()=>{try{a.close()}catch(e){}};o.onended=shut;setTimeout(shut,800);o.start();o.stop(a.currentTime+.2)}catch(e){}}
+  let off=0;const shut=()=>{if(!off++)a.close().catch(()=>{})};o.onended=shut;setTimeout(shut,800);o.start();o.stop(a.currentTime+.2)}catch(e){}}
 async function startAgent(first){
   const g=++agentGen;
   $("bMic").classList.add("on");toast("Connexion à Lucia…");
@@ -3222,10 +3224,13 @@ async function tkDown(){
   // le mains libres de Lucia garde le micro ouvert : on le met en pause le temps de parler (comme sayQ)
   const w=wakeRec;if(w){wakeRec=null;try{w.onend=null;w.abort()}catch(e){}await new Promise(ok=>setTimeout(ok,300))}
   const back=()=>{if(wakeOn&&!agentOn&&!wakeRec)setTimeout(runWake,300)};
-  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){back();return toast(e&&e.name==="NotAllowedError"?"Micro refusé : autorise-le dans les réglages":"Micro occupé : réessaie")}
+  // iOS refuse le micro tant que l'audio est en mode « transient » (annonces) : on passe en mode micro AVANT de le demander
+  micN++;audioMode();const undo=()=>{micN=Math.max(0,micN-1);setTimeout(audioMode,150);back()};
+  const ask=()=>navigator.mediaDevices.getUserMedia({audio:true});
+  let st;try{st=await ask().catch(e=>e&&e.name==="NotAllowedError"?Promise.reject(e):new Promise(ok=>setTimeout(ok,500)).then(ask))}
+  catch(e){undo();return toast(e&&e.name==="NotAllowedError"?"Micro refusé : autorise-le dans les réglages":"Micro occupé : réessaie")}
   // relâché avant que le micro soit prêt (ex. la 1re fois, la fenêtre d'autorisation de l'iPhone)
-  if(!tkHold||tkRec){st.getTracks().forEach(t=>t.stop());back();return toast("Micro prêt : reste appuyé pour parler")}
-  micN++;audioMode();
+  if(!tkHold||tkRec){st.getTracks().forEach(t=>t.stop());undo();return toast("Micro prêt : reste appuyé pour parler")}
   const r=new MediaRecorder(st,{audioBitsPerSecond:24000}),ch=[];tkRec=r;$("bTalk").classList.add("on");toast("🎙️ Parle… relâche pour envoyer");
   r.ondataavailable=e=>ch.push(e.data);
   r.onstop=async()=>{clearTimeout(tkT);tkRec=null;$("bTalk").classList.remove("on");st.getTracks().forEach(t=>t.stop());micN=Math.max(0,micN-1);setTimeout(audioMode,150);back();
@@ -3796,7 +3801,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797712588";
+const APP_VER="1797714421";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

@@ -22,7 +22,8 @@ const GEOPF = JSON.stringify({ features: [{ geometry: { coordinates: [3.5486, 49
 // mais aucun lieu ne s'appelle « quartier rouge ». Près de Guise, une « Rue Rouge » sert de faux ami.
 const photonAms = (q) => JSON.stringify({ features: [
   ...(/red light|wallen/.test(q) ? [{ geometry: { coordinates: [4.8986, 52.3731] }, properties: { name: "de Wallen", city: "Amsterdam", country: "Pays-Bas", osm_value: "neighbourhood" } }] : []),
-  ...(q === "amsterdam" ? [{ geometry: { coordinates: [4.8936, 52.3729] }, properties: { name: "Amsterdam", country: "Pays-Bas", osm_value: "city" } }] : []),
+  ...(q === "amsterdam" ? [{ geometry: { coordinates: [3.55, 49.55] }, properties: { name: "Amsterdam", city: "Laon", postcode: "02000", country: "France", osm_value: "hamlet" } },
+    { geometry: { coordinates: [4.8936, 52.3729] }, properties: { name: "Amsterdam", country: "Pays-Bas", osm_value: "city" } }] : []),
   ...(/quartier|rouge/.test(q) ? [{ geometry: { coordinates: [3.64, 49.90] }, properties: { name: "Rue Rouge", city: "Guise", postcode: "02120", country: "France" } }] : []),
 ] });
 const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
@@ -333,10 +334,17 @@ function along(c, d) {
   await test("Voix : destinations lointaines (Amsterdam), pas seulement autour de chez toi", async () => {
     for (const [said, want] of [["emmène-moi au red light district à Amsterdam", /de Wallen/i], ["emmène-moi à Amsterdam", /Amsterdam/i], ["emmène-moi au quartier rouge d'Amsterdam", /Amsterdam/i]]) {
       const ctx = await newCtx(); const p = await open(ctx, { said });
+      const urls = []; p.on("request", (r) => urls.push(r.url()));
       await p.click("#bMic");
+      // on attend le calcul du trajet (avant, la carte affiche « Recherche… »)
+      const isRoute = (u) => /router\.project-osrm|valhalla|routing\.openstreetmap/.test(u);
+      for (let i = 0; i < 30 && !urls.some(isRoute); i++) await p.waitForTimeout(500);
       await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 15000 }).catch(() => {});
       const t = (await txt(p, "#ct")) + " " + (await txt(p, "#cs"));
       check(want.test(t) && !/Rue Rouge|Introuvable/.test(t), `« ${said} » donne : ${t}`);
+      // l'itinéraire doit partir vers les Pays-Bas, pas vers le hameau « Amsterdam » à 50 km
+      const to = urls.filter(isRoute).map((u) => (u.split("?")[0].match(/;(-?[\d.]+),(-?[\d.]+)$/) || [])[2]).filter(Boolean);
+      check(to.length && to.every((lat) => +lat > 52), `« ${said} » : itinéraire vers ${to.join(" ")} `);
       noErrors(p);
       await ctx.close();
     }
@@ -403,7 +411,9 @@ function along(c, d) {
       window.webkitSpeechRecognition = class extends EventTarget { start() { window.__held = true; } stop() { window.__held = false; setTimeout(() => this.onend && this.onend(), 10); } abort() { window.__held = false; } };
       window.SpeechRecognition = undefined;
       const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.getUserMedia = (c) => window.__held ? Promise.reject(new DOMException("occupé", "NotReadableError")) : g(c);
+      // comme Safari iOS : pas de micro tant que l'audio est en mode « annonce » (transient)
+      Object.defineProperty(navigator, "audioSession", { value: { type: "auto" } });
+      navigator.mediaDevices.getUserMedia = (c) => window.__held || navigator.audioSession.type === "transient" ? Promise.reject(new DOMException("occupé", "NotReadableError")) : g(c);
     });
     const A = await open(ctx, { sb: true, user: "u1" });
     await resetDb(A);
@@ -424,6 +434,7 @@ function along(c, d) {
     await menuClick(A, "#bWake");
     await A.waitForFunction(() => window.__held === true, null, { timeout: 3000 });
     await shot(A, "talkie");
+    await A.evaluate(() => { navigator.audioSession.type = "transient"; }); // état normal après une annonce de Lucia
     // on reste appuyé pour parler, on relâche pour envoyer
     const bx = await A.locator("#bTalk").boundingBox();
     await A.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2);
