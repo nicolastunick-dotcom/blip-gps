@@ -1,0 +1,12 @@
+{
+  "appId": "app.blip.gps",
+  "appName": "Blip",
+  "webDir": "www",
+  "server": {
+    "url": "https://nicolastunick-dotcom.github.io/blip-gps/",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "useLegacyBridge": true
+  }
+}

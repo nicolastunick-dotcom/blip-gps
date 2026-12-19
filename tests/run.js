@@ -350,6 +350,36 @@ function along(c, d) {
     }
   });
 
+  await test("Appli Android : GPS, écoute et voix du téléphone remplacent ceux du navigateur", async () => {
+    const ctx = await newCtx();
+    await ctx.addInitScript(() => {
+      window.__n = { bg: 0, tts: [] };
+      // la vue web Android n'a pas de voix : Blip doit prendre celle du téléphone
+      Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true, writable: true });
+      const ok = (v) => Promise.resolve(v);
+      window.Capacitor = { isNativePlatform: () => true, Plugins: {
+        BackgroundGeolocation: { addWatcher(o, cb) { window.__n.bg++; window.__n.bgMsg = o.backgroundMessage; setTimeout(() => cb({ latitude: 48.8566, longitude: 2.3522, accuracy: 8, speed: 0, bearing: 0, time: Date.now() }), 200); return ok("w1"); }, removeWatcher: () => ok() },
+        SpeechRecognition: { requestPermissions: () => ok({}), start: () => new Promise((r) => setTimeout(() => r({ matches: ["emmène-moi à Amsterdam"] }), 300)), stop: () => ok() },
+        TextToSpeech: { speak(o) { window.__n.tts.push(o.text); return ok(); }, stop: () => ok() },
+      } };
+    });
+    const p = await open(ctx);
+    const urls = []; p.on("request", (r) => urls.push(r.url()));
+    check(await p.evaluate(() => window.__n.bg) >= 1 && await p.evaluate(() => !!window.__n.bgMsg), "le GPS en arrière-plan n'est pas lancé");
+    await p.click("#bMic");
+    const isRoute = (u) => /router\.project-osrm|valhalla|routing\.openstreetmap/.test(u);
+    for (let i = 0; i < 30 && !urls.some(isRoute); i++) await p.waitForTimeout(500);
+    check(urls.some((u) => /photon\.komoot.*lat=48\.85/.test(u)), "la recherche ne part pas de la position du GPS natif (Paris) : " + urls.filter((u) => /photon|geopf/.test(u)).join(" | ").slice(0, 600));
+    const to = urls.filter(isRoute).map((u) => (u.split("?")[0].match(/;(-?[\d.]+),(-?[\d.]+)$/) || [])[2]).filter(Boolean);
+    check(to.length && +to[0] > 52, "Lucia n'a pas compris « Amsterdam » par l'écoute du téléphone : " + to.join(" "));
+    await p.waitForTimeout(1500);
+    const said = await p.evaluate(() => window.__n.tts);
+    check(said.length > 0, "aucune phrase dite par la voix du téléphone");
+    check(!(await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.controller)), "cache hors ligne actif dans l'appli");
+    noErrors(p);
+    await ctx.close();
+  });
+
   await test("Voix : lieux par nom, enseigne écorchée ou type (Café de Paris, Carrefour, Norauto, coiffeur, lieu-dit)", async () => {
     for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi chez nauroto", /Norauto/i], ["je veux aller chez le coiffeur", /Tchip/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
       const ctx = await newCtx(); const p = await open(ctx, { ovp: true, said });

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Blip</string>
+    <string name="title_activity_main">Blip</string>
+    <string name="package_name">app.blip.gps</string>
+    <string name="custom_url_scheme">app.blip.gps</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Blip en route</string>
+</resources>

@@ -722,6 +722,33 @@ body.sim #simTag{display:flex}
 
 <script src="vendor/maplibre-4.7.1/maplibre-gl.js"></script>
 <script>
+// ---------- Appli Android (Capacitor) ----------
+// Dans l'appli, la vue web n'a ni GPS en arrière-plan, ni reconnaissance vocale (et parfois pas de voix) :
+// on remplace ces fonctions du navigateur par celles du téléphone, avec la même forme, et le reste du code ne change pas.
+(()=>{const C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return;
+  const P=n=>(C.Plugins&&C.Plugins[n])||(C.registerPlugin&&C.registerPlugin(n));
+  const BG=P("BackgroundGeolocation"),SPR=P("SpeechRecognition"),TTS=P("TextToSpeech");
+  // GPS : continue écran verrouillé (notification « Blip en route » obligatoire sur Android)
+  if(BG&&navigator.geolocation){const ids={};let n=0;
+    navigator.geolocation.watchPosition=(ok,ko)=>{const k=++n;
+      BG.addWatcher({backgroundTitle:"Blip en route",backgroundMessage:"Ta position sert au guidage et à ton convoi.",requestPermissions:true,stale:false,distanceFilter:3},
+        (l,e)=>{if(e){ko&&ko({code:e.code==="NOT_AUTHORIZED"?1:2,message:e.message});return}
+          ok({coords:{latitude:l.latitude,longitude:l.longitude,accuracy:l.accuracy,speed:l.speed,heading:l.bearing,altitude:l.altitude},timestamp:l.time||Date.now()})}).then(id=>ids[k]=id);
+      return k};
+    navigator.geolocation.clearWatch=k=>{if(ids[k])BG.removeWatcher({id:ids[k]})}}
+  // Écoute de Lucia : une phrase à la fois, comme le navigateur
+  if(SPR)window.SpeechRecognition=window.webkitSpeechRecognition=class extends EventTarget{
+    start(){this._x=0;SPR.requestPermissions().then(()=>SPR.start({language:this.lang||"fr-FR",maxResults:1,partialResults:false,popup:false}))
+      .then(r=>{const t=r&&r.matches&&r.matches[0];if(t&&!this._x&&this.onresult)this.onresult({resultIndex:0,results:[Object.assign([{transcript:t,confidence:1}],{isFinal:true})]})})
+      .catch(e=>{if(!this._x&&this.onerror)this.onerror({error:/permission/i.test(e&&e.message)?"not-allowed":"no-speech"})})
+      .finally(()=>{this.dispatchEvent(new Event("end"));this.onend&&this.onend()})}
+    stop(){SPR.stop().catch(()=>{})}abort(){this._x=1;this.stop()}};
+  // Voix : seulement si la vue web n'en a pas
+  if(TTS&&!window.speechSynthesis){window.SpeechSynthesisUtterance=class{constructor(t){this.text=t}};
+    window.speechSynthesis={speaking:false,pending:false,paused:false,getVoices:()=>[],pause(){},resume(){},cancel(){TTS.stop().catch(()=>{})},
+      speak(u){this.speaking=true;TTS.speak({text:String(u.text),lang:u.lang||"fr-FR",rate:u.rate||1,volume:u.volume==null?1:u.volume})
+        .catch(()=>{}).finally(()=>{this.speaking=false;u.onend&&u.onend()})}}}
+})();
 {
 // Sommaire (dans l'ordre du fichier) :
 //   1. Palettes
@@ -3049,7 +3076,7 @@ const TOUR=[
   ["bMe","Me recentrer","Tu as bougé la carte ? Touche ici pour revenir sur toi."],
   ["home","Mets Blip sur ton écran d'accueil","Blip s'ouvrira comme une vraie app, en plein écran, en un appui."]];
 let instEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();instEvt=e});
-const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true||!!window.Capacitor?.isNativePlatform?.();
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const SVG_SHARE='<svg viewBox="0 0 24 24" fill="none" stroke="#4da3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/><path d="M12 15V3M8 7l4-4 4 4"/></svg>',
   SVG_ADD='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
@@ -3801,9 +3828,10 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797714421";
+const APP_VER="1797717269";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
-{const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
+{const swTest=localStorage.getItem("blipSW")==="1";// pas de cache hors ligne dans l'appli Android : il passerait devant le pont natif (GPS, voix)
+  if("serviceWorker" in navigator&&!window.Capacitor?.isNativePlatform?.()&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
 // La musique continue (c'est Siri qui écoute, pas Blip). On garde la phrase de côté
 // au cas où une mise à jour recharge la page avant qu'elle soit traitée.

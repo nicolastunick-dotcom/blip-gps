@@ -1,0 +1,36 @@
+# Fabrique l'appli Android de Blip et la publie sur une page de téléchargement fixe :
+# https://github.com/nicolastunick-dotcom/blip-gps/releases/tag/android-beta
+# L'appli ouvre le site en ligne : une mise à jour du site n'a pas besoin de nouvelle APK.
+# Seul un changement dans native/ relance la fabrication.
+name: Appli Android
+on:
+  push:
+    branches: [main]
+    paths: ["native/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      # shortcut: APK signée avec la clé de debug gardée en cache GitHub ; si le cache saute (7 jours sans build),
+      # il faut désinstaller puis réinstaller. Passer à une clé de signature en secret GitHub avant le Play Store.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: blip-debug-keystore }
+      - working-directory: native
+        run: npm ci && npx cap sync android
+      - working-directory: native/android
+        env: { VERSION_CODE: "${{ github.run_number }}" }
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Publier
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp native/android/app/build/outputs/apk/debug/app-debug.apk blip.apk
+          gh release view android-beta >/dev/null 2>&1 || gh release create android-beta --prerelease --title "Blip Android (bêta)" --notes "Télécharge blip.apk sur ton téléphone Android, ouvre-le et autorise l'installation."
+          gh release upload android-beta blip.apk --clobber
