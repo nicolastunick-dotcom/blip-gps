@@ -135,7 +135,7 @@ async function loadHome() {
   const row = el("div", "row2"); row.style.marginTop = "12px";
   // Inscriptions sur 30 jours
   const cardSignups = el("div", "card glass"); cardSignups.append(el("h3", null, "Inscriptions"), el("div", "sub", "30 derniers jours"));
-  const bars = el("div", "bars"), mx = Math.max(1, ...s.signups.map((x) => x.n));
+  const bars = el("div", "bars"), mx = Math.max(1, ...stats.signups.map((x) => x.n));
   stats.signups.forEach((x) => { const d = el("div", x.n ? "" : "z"); d.style.height = Math.max(2, (x.n / mx) * 100) + "%"; d.dataset.t = new Date(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " : " + x.n; bars.append(d); });
   const ax = el("div", "axis"); ax.append(el("span", null, fmtD(stats.signups[0]?.d).replace(/ \d{4}$/, "")), el("span", null, "aujourd'hui"));
   cardSignups.append(bars, ax);

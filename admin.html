@@ -55,7 +55,7 @@ h1,h2,h3{font-family:var(--fd);margin:0;letter-spacing:-.02em}
 main{min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:20px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 0}
 .hd h2{font-size:26px}.hd p{margin:2px 0 0;color:var(--tx2)}
-.hd .rf{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}.hd .rf svg{width:20px;height:20px}
+.hd .rf{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;color:#fff}.hd .hb{display:none}.hd .rf svg{width:20px;height:20px}
 .hd .rf.spin svg{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi{padding:16px;position:relative;overflow:hidden}
@@ -105,7 +105,7 @@ main{min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:20px
 @media (max-width:860px){
   #app{grid-template-columns:1fr;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 92px)}
   #nav{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);top:auto;height:auto;z-index:40;flex-direction:row;padding:6px;border-radius:22px;background:rgba(22,13,44,.85)}
-  #nav .brand,#nav .sp,#nav .back{display:none}
+  #nav .brand,#nav .sp,#nav .back{display:none}.hd .hb{display:grid}
   #nav button{flex:1;flex-direction:column;gap:3px;height:56px;padding:0;justify-content:center;font-size:10.5px;border-radius:16px}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:26px}
   .row2{grid-template-columns:1fr}.hd h2{font-size:23px}#map{height:260px}
@@ -146,7 +146,7 @@ main{min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:20px
     <a class="btn back" href="./">← Retour à l'app</a>
   </nav>
   <main>
-    <div class="hd"><div><h2 id="vTitle">Bonjour</h2><p id="vSub"></p></div><button class="rf glass" id="bRefresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
+    <div class="hd"><a class="rf glass hb" href="./" aria-label="Retour à l'app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a><div style="flex:1;min-width:0"><h2 id="vTitle">Bonjour</h2><p id="vSub"></p></div><button class="rf glass" id="bRefresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></div>
     <section id="vHome"></section>
     <section id="vUsers" class="hide"><div class="tools"><input id="uQ" type="search" placeholder="Pseudo ou e-mail" autocomplete="off"></div><div class="chips" id="uF" style="margin:12px 0"></div><div class="list glass" id="uList"></div></section>
     <section id="vConvoys" class="hide"><div class="list glass" id="cList"></div></section>

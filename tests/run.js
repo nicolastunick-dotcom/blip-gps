@@ -627,6 +627,10 @@ function along(c, d) {
     await p.locator("#app").waitFor({ state: "visible", timeout: 3000 });
     await p.waitForTimeout(800);
     check((await p.locator(".kpi").count()) === 4, "les chiffres clés ne s'affichent pas");
+    check((await p.locator(".bars div").count()) === 30, "le graphique des inscriptions ne s'affiche pas");
+    check(await p.locator("#map").count(), "la carte ne s'affiche pas");
+    check(!(await p.locator("#toast").isVisible()) || /protégé/.test(await txt(p, "#toast")), "message d'erreur : " + (await txt(p, "#toast")));
+    check(await p.locator('.hd a[href="./"]').isVisible(), "pas de bouton pour revenir à l'app sur téléphone");
     await shot(p, "admin-home");
     await p.click('#nav button[data-v="users"]'); await p.waitForTimeout(500);
     check((await p.locator("#uList .it").count()) === 3, "liste des membres");
