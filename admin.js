@@ -117,31 +117,31 @@ async function load() {
 function start() { $("gate").classList.add("hide"); $("app").classList.remove("hide"); go(view); }
 setInterval(() => { if (!document.hidden && !$("app").classList.contains("hide") && view === "home") load(); }, 60000);
 
-// ---------- Accueil ----------
+// ---------- Accueil (chiffres clés, graphiques, carte) ----------
 const KINDS = { accident: ["Accident", "💥", "#ff4d6d"], bouchon: ["Bouchon", "🚗", "#ff9d3c"], danger: ["Danger", "⚠️", "#ffc83d"], travaux: ["Travaux", "🚧", "#ffb020"], objet: ["Objet", "📦", "#c9a7ff"], fermee: ["Route fermée", "⛔", "#ff3fb4"], vehicule: ["Véhicule arrêté", "🚙", "#8b5cff"], meteo: ["Météo", "🌧️", "#22f2ff"], zone: ["Zone de contrôle", "👮", "#4da3ff"] };
 let map = null;
 async function loadHome() {
-  const [s, reps, cvs] = await Promise.all([call("admin_stats"), call("admin_reports"), call("admin_convoys")]);
-  const H = $("vHome"); H.textContent = "";
+  const [stats, reps, cvs] = await Promise.all([call("admin_stats"), call("admin_reports"), call("admin_convoys")]);
+  const home = $("vHome"); home.textContent = "";
   const hr = new Date().getHours(); $("vTitle").textContent = hr < 5 || hr >= 18 ? "Bonsoir" : "Bonjour";
-  const K = el("div", "kpis");
-  const kpi = (ic, lab, val, sub, g) => { const c = el("div", "kpi glass"); c.style.setProperty("--g", g); const sm = el("small"); sm.append(el("i", null, ic), lab); c.append(sm, el("b", null, nf(val))); const sp = el("span"); if (sub) sp.append(...sub); c.append(sp); K.append(c); };
+  const kpiRow = el("div", "kpis");
+  const kpi = (ic, lab, val, sub, g) => { const c = el("div", "kpi glass"); c.style.setProperty("--g", g); const sm = el("small"); sm.append(el("i", null, ic), lab); c.append(sm, el("b", null, nf(val))); const sp = el("span"); if (sub) sp.append(...sub); c.append(sp); kpiRow.append(c); };
   const em = (t) => el("em", null, t);
-  kpi("👤", "Membres", s.users, [s.guests + (s.guests > 1 ? " invités" : " invité") + " sans compte"], "#8b5cff");
-  kpi("⚡", "Actifs 7 jours", s.active7, [em("+" + s.new7), " nouveaux cette semaine"], "#22f2ff");
-  kpi("🚗", "Convois en cours", s.convoys_live, [s.convoy_members + " voitures · " + s.convoys_total + " au total"], "#ff3fb4");
-  kpi("⭐", "Premium", s.premium, [s.banned ? s.banned + " compte(s) bloqué(s)" : "aucun compte bloqué"], "#ffc83d");
-  H.append(K);
-  const R = el("div", "row2"); R.style.marginTop = "12px";
+  kpi("👤", "Membres", stats.users, [stats.guests + (stats.guests > 1 ? " invités" : " invité") + " sans compte"], "#8b5cff");
+  kpi("⚡", "Actifs 7 jours", stats.active7, [em("+" + stats.new7), " nouveaux cette semaine"], "#22f2ff");
+  kpi("🚗", "Convois en cours", stats.convoys_live, [stats.convoy_members + " voitures · " + stats.convoys_total + " au total"], "#ff3fb4");
+  kpi("⭐", "Premium", stats.premium, [stats.banned ? stats.banned + " compte(s) bloqué(s)" : "aucun compte bloqué"], "#ffc83d");
+  home.append(kpiRow);
+  const row = el("div", "row2"); row.style.marginTop = "12px";
   // Inscriptions sur 30 jours
-  const c1 = el("div", "card glass"); c1.append(el("h3", null, "Inscriptions"), el("div", "sub", "30 derniers jours"));
+  const cardSignups = el("div", "card glass"); cardSignups.append(el("h3", null, "Inscriptions"), el("div", "sub", "30 derniers jours"));
   const bars = el("div", "bars"), mx = Math.max(1, ...s.signups.map((x) => x.n));
-  s.signups.forEach((x) => { const d = el("div", x.n ? "" : "z"); d.style.height = Math.max(2, (x.n / mx) * 100) + "%"; d.dataset.t = new Date(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " : " + x.n; bars.append(d); });
-  const ax = el("div", "axis"); ax.append(el("span", null, fmtD(s.signups[0]?.d).replace(/ \d{4}$/, "")), el("span", null, "aujourd'hui"));
-  c1.append(bars, ax);
+  stats.signups.forEach((x) => { const d = el("div", x.n ? "" : "z"); d.style.height = Math.max(2, (x.n / mx) * 100) + "%"; d.dataset.t = new Date(x.d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " : " + x.n; bars.append(d); });
+  const ax = el("div", "axis"); ax.append(el("span", null, fmtD(stats.signups[0]?.d).replace(/ \d{4}$/, "")), el("span", null, "aujourd'hui"));
+  cardSignups.append(bars, ax);
   // Signalements par type
-  const c2 = el("div", "card glass"); c2.append(el("h3", null, "Signalements"), el("div", "sub", s.reports_live + " en cours · " + s.reports_total + " au total"));
-  const ent = Object.entries(s.report_kinds || {}).sort((a, b) => b[1] - a[1]), tot = ent.reduce((a, b) => a + b[1], 0);
+  const cardReports = el("div", "card glass"); cardReports.append(el("h3", null, "Signalements"), el("div", "sub", stats.reports_live + " en cours · " + stats.reports_total + " au total"));
+  const ent = Object.entries(stats.report_kinds || {}).sort((a, b) => b[1] - a[1]), tot = ent.reduce((a, b) => a + b[1], 0);
   const dn = el("div", "donut"), NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 42 42");
   const ring = (col, len, off) => { const c = document.createElementNS(NS, "circle"); Object.entries({ cx: 21, cy: 21, r: 15.9, fill: "none", stroke: col, "stroke-width": 5, "stroke-dasharray": len + " " + (100 - len), "stroke-dashoffset": 25 - off, "stroke-linecap": "butt" }).forEach(([k, v]) => c.setAttribute(k, v)); svg.append(c); };
@@ -151,15 +151,15 @@ async function loadHome() {
   const leg = el("div", "leg");
   ent.slice(0, 6).forEach(([k, n]) => { const d = el("div"), i = el("i"); i.style.background = (KINDS[k] || [, , "#888"])[2]; d.append(i, el("span", null, (KINDS[k] || [k])[0]), el("b", null, n)); leg.append(d); });
   if (!ent.length) leg.append(el("span", null, "Aucun signalement"));
-  dn.append(svg, leg); c2.append(dn);
-  R.append(c1, c2); H.append(R);
+  dn.append(svg, leg); cardReports.append(dn);
+  row.append(cardSignups, cardReports); home.append(row);
   // Carte : signalements en cours + convois
-  const c3 = el("div", "card glass"); c3.style.marginTop = "12px";
-  c3.append(el("h3", null, "Sur la carte"), el("div", "sub", "Signalements en cours (orange) et convois en cours (rose)"));
-  const m = el("div"); m.id = "map"; c3.append(m);
+  const cardMap = el("div", "card glass"); cardMap.style.marginTop = "12px";
+  cardMap.append(el("h3", null, "Sur la carte"), el("div", "sub", "Signalements en cours (orange) et convois en cours (rose)"));
+  const m = el("div"); m.id = "map"; cardMap.append(m);
   const mini = el("div", "mini");
-  [["Messages", s.messages7, "7 jours"], ["Amitiés", s.friendships, "acceptées"], ["Trajets", s.trips_live, "partagés"], ["Convois", s.convoys_total, "créés"]].forEach(([a, b, c]) => { const d = el("div"); d.append(el("b", null, nf(b)), el("span", null, a + " · " + c)); mini.append(d); });
-  c3.append(mini); H.append(c3);
+  [["Messages", stats.messages7, "7 jours"], ["Amitiés", stats.friendships, "acceptées"], ["Trajets", stats.trips_live, "partagés"], ["Convois", stats.convoys_total, "créés"]].forEach(([a, b, c]) => { const d = el("div"); d.append(el("b", null, nf(b)), el("span", null, a + " · " + c)); mini.append(d); });
+  cardMap.append(mini); home.append(cardMap);
   drawMap(reps.filter((r) => r.live), cvs.filter((c) => c.live && c.lng != null));
 }
 function drawMap(reps, cvs) {

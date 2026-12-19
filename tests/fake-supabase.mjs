@@ -1,6 +1,9 @@
 // Faux Supabase pour les tests : remplace supabase-js dans le navigateur de test.
 // Les données vivent dans localStorage ("fakedb"), partagées entre les onglets du même test,
 // et le temps réel passe par BroadcastChannel : deux onglets = deux téléphones.
+// Plan du fichier : 1 données · 2 requêtes · 3 rpc normales · 4 rpc admin · 5 auth/mfa · 6 temps réel.
+
+// ================= 1. Données : utilisateur courant, base locale, journal et comptes de test =================
 let U = JSON.parse(localStorage.getItem("fake-user") || "null");
 let authCb = null;
 const blank = { convoys: [], convoy_members: [], profiles: [{ id: "u1", pseudo: "nico02" }, { id: "u2", pseudo: "max" }] };
@@ -9,6 +12,18 @@ const save = (d) => localStorage.setItem("fakedb", JSON.stringify(d));
 const ping = (name, data) => new BroadcastChannel(name).postMessage(data ?? 1);
 const err = (message) => ({ data: null, error: { message } });
 
+// Admin : "fake-admin" = ce compte est admin ; "fake-aal" = aal2 une fois le code à 6 chiffres validé
+const isAdm = () => U && localStorage.getItem("fake-admin") === U.id;
+const LOG = () => JSON.parse(localStorage.getItem("fake-log") || "[]");
+const guard = (f) => (a) => !isAdm() ? err("acces refuse") : localStorage.getItem("fake-aal") !== "aal2" ? err("double verification requise") : f(a);
+const FUSERS = () => JSON.parse(localStorage.getItem("fake-users") || JSON.stringify([
+  { id: "u1", pseudo: "nico02", email: "nico@test", created_at: new Date(Date.now() - 864e5 * 3).toISOString(), last_sign_in_at: new Date().toISOString(), guest: false, admin: true, premium_until: "2099-12-31T23:59:59Z", premium_source: "admin", points: 40, nb_reports: 3, friends: 1 },
+  { id: "u2", pseudo: "max", email: "max@test", created_at: new Date(Date.now() - 864e5).toISOString(), last_sign_in_at: new Date(Date.now() - 36e5).toISOString(), guest: false, admin: false, points: 0, nb_reports: 0, friends: 1 },
+  { id: "g1", pseudo: "Invite42", email: null, created_at: new Date().toISOString(), guest: true, admin: false, points: 0, nb_reports: 0, friends: 0 }]));
+const saveU = (u) => localStorage.setItem("fake-users", JSON.stringify(u));
+const note = (action, target, detail) => localStorage.setItem("fake-log", JSON.stringify([{ at: new Date().toISOString(), action, target, detail, admin: "nico02", target_pseudo: (FUSERS().find((x) => x.id === target) || {}).pseudo }, ...LOG()]));
+
+// ================= 2. Requêtes : supabase.from(...) sur la base locale =================
 class Query {
   constructor(t) { this.t = t; this.f = []; this.one = false; this.row = null; }
   select() { return this; } order() { return this; } limit() { return this; } neq() { return this; }
@@ -33,31 +48,11 @@ class Query {
     res({ data: this.one ? rows[0] || null : rows, error: null });
   }
 }
-const code = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 
-// Admin : "fake-admin" = ce compte est admin ; "fake-aal" = aal2 une fois le code à 6 chiffres validé
-const isAdm = () => U && localStorage.getItem("fake-admin") === U.id;
-const LOG = () => JSON.parse(localStorage.getItem("fake-log") || "[]");
-const guard = (f) => (a) => !isAdm() ? err("acces refuse") : localStorage.getItem("fake-aal") !== "aal2" ? err("double verification requise") : f(a);
-const FUSERS = () => JSON.parse(localStorage.getItem("fake-users") || JSON.stringify([
-  { id: "u1", pseudo: "nico02", email: "nico@test", created_at: new Date(Date.now() - 864e5 * 3).toISOString(), last_sign_in_at: new Date().toISOString(), guest: false, admin: true, premium_until: "2099-12-31T23:59:59Z", premium_source: "admin", points: 40, nb_reports: 3, friends: 1 },
-  { id: "u2", pseudo: "max", email: "max@test", created_at: new Date(Date.now() - 864e5).toISOString(), last_sign_in_at: new Date(Date.now() - 36e5).toISOString(), guest: false, admin: false, points: 0, nb_reports: 0, friends: 1 },
-  { id: "g1", pseudo: "Invite42", email: null, created_at: new Date().toISOString(), guest: true, admin: false, points: 0, nb_reports: 0, friends: 0 }]));
-const saveU = (u) => localStorage.setItem("fake-users", JSON.stringify(u));
-const note = (action, target, detail) => localStorage.setItem("fake-log", JSON.stringify([{ at: new Date().toISOString(), action, target, detail, admin: "nico02", target_pseudo: (FUSERS().find((x) => x.id === target) || {}).pseudo }, ...LOG()]));
-const rpc = {
+// ================= 3. Fonctions rpc normales (convoi, amis, abonnement) =================
+const code = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+const rpcApp = {
   my_plan: () => ({ data: { premium: false, until: null }, error: null }),
-  admin_am_i: () => ({ data: !!isAdm(), error: null }),
-  admin_stats: guard(() => ({ data: { users: 2, guests: 1, new7: 3, active7: 2, premium: 1, banned: FUSERS().filter((u) => u.banned_until).length, convoys_live: 1, convoys_total: 9, convoy_members: 2, reports_live: 1, reports_total: 4, messages7: 30, friendships: 1, trips_live: 0,
-    signups: Array.from({ length: 30 }, (_, i) => ({ d: new Date(Date.now() - (29 - i) * 864e5).toISOString(), n: i > 26 ? 1 : 0 })), report_kinds: { bouchon: 2, accident: 1, travaux: 1 } }, error: null })),
-  admin_users: guard((a) => ({ data: FUSERS().filter((u) => !a.p_search || (u.pseudo + u.email).includes(a.p_search)), error: null })),
-  admin_set_premium: guard((a) => { const us = FUSERS(), u = us.find((x) => x.id === a.p_user); if (u.admin) return err("impossible sur un admin"); u.premium_until = a.p_days ? new Date(Date.now() + a.p_days * 864e5).toISOString() : null; u.premium_source = a.p_days ? "gift" : null; saveU(us); note(a.p_days ? "premium_on" : "premium_off", a.p_user, { days: a.p_days }); return { data: { ok: true }, error: null }; }),
-  admin_ban: guard((a) => { const us = FUSERS(), u = us.find((x) => x.id === a.p_user); if (u.admin) return err("impossible sur un admin"); u.banned_until = a.p_hours ? new Date(Date.now() + a.p_hours * 36e5).toISOString() : null; saveU(us); note(a.p_hours ? "ban" : "unban", a.p_user, { hours: a.p_hours, reason: a.p_reason }); return { data: { ok: true }, error: null }; }),
-  admin_reports: guard(() => ({ data: [{ id: "r1", kind: "bouchon", lng: 3.63, lat: 49.9, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 9e5).toISOString(), ups: 2, downs: 0, live: true, author: "max" }], error: null })),
-  admin_convoys: guard(() => ({ data: [{ id: "c1", code: "ABCDEF", name: "Sortie du dimanche", dest_name: "Guise", created_at: new Date().toISOString(), live: true, is_public: false, max_members: 3, leader: "nico02", members: 2, lng: 3.63, lat: 49.9 }], error: null })),
-  admin_delete_report: guard((a) => { note("delete_report", a.p_id); return { data: { ok: true }, error: null }; }),
-  admin_end_convoy: guard((a) => { note("end_convoy", a.p_id); return { data: { ok: true }, error: null }; }),
-  admin_log: guard(() => ({ data: LOG(), error: null })),
   create_convoy(a) {
     const d = db();
     const c = { id: "c" + Date.now(), code: code(), leader: U.id, name: a.p_name, dest_name: a.p_dest_name, dest_lng: a.p_dest_lng, dest_lat: a.p_dest_lat, max_members: 3, active: true, expires_at: new Date(Date.now() + 4e7).toISOString() };
@@ -151,58 +146,81 @@ const rpc = {
   },
 };
 
+// ================= 4. Fonctions rpc admin (refusent tout sauf admin + code 6 chiffres) =================
+const rpcAdmin = {
+  admin_am_i: () => ({ data: !!isAdm(), error: null }),
+  admin_stats: guard(() => ({ data: { users: 2, guests: 1, new7: 3, active7: 2, premium: 1, banned: FUSERS().filter((u) => u.banned_until).length, convoys_live: 1, convoys_total: 9, convoy_members: 2, reports_live: 1, reports_total: 4, messages7: 30, friendships: 1, trips_live: 0,
+    signups: Array.from({ length: 30 }, (_, i) => ({ d: new Date(Date.now() - (29 - i) * 864e5).toISOString(), n: i > 26 ? 1 : 0 })), report_kinds: { bouchon: 2, accident: 1, travaux: 1 } }, error: null })),
+  admin_users: guard((a) => ({ data: FUSERS().filter((u) => !a.p_search || (u.pseudo + u.email).includes(a.p_search)), error: null })),
+  admin_set_premium: guard((a) => { const us = FUSERS(), u = us.find((x) => x.id === a.p_user); if (u.admin) return err("impossible sur un admin"); u.premium_until = a.p_days ? new Date(Date.now() + a.p_days * 864e5).toISOString() : null; u.premium_source = a.p_days ? "gift" : null; saveU(us); note(a.p_days ? "premium_on" : "premium_off", a.p_user, { days: a.p_days }); return { data: { ok: true }, error: null }; }),
+  admin_ban: guard((a) => { const us = FUSERS(), u = us.find((x) => x.id === a.p_user); if (u.admin) return err("impossible sur un admin"); u.banned_until = a.p_hours ? new Date(Date.now() + a.p_hours * 36e5).toISOString() : null; saveU(us); note(a.p_hours ? "ban" : "unban", a.p_user, { hours: a.p_hours, reason: a.p_reason }); return { data: { ok: true }, error: null }; }),
+  admin_reports: guard(() => ({ data: [{ id: "r1", kind: "bouchon", lng: 3.63, lat: 49.9, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 9e5).toISOString(), ups: 2, downs: 0, live: true, author: "max" }], error: null })),
+  admin_convoys: guard(() => ({ data: [{ id: "c1", code: "ABCDEF", name: "Sortie du dimanche", dest_name: "Guise", created_at: new Date().toISOString(), live: true, is_public: false, max_members: 3, leader: "nico02", members: 2, lng: 3.63, lat: 49.9 }], error: null })),
+  admin_delete_report: guard((a) => { note("delete_report", a.p_id); return { data: { ok: true }, error: null }; }),
+  admin_end_convoy: guard((a) => { note("end_convoy", a.p_id); return { data: { ok: true }, error: null }; }),
+  admin_log: guard(() => ({ data: LOG(), error: null })),
+};
+const rpc = { ...rpcApp, ...rpcAdmin };
+
+// ================= 5. Auth et double vérification (mfa) =================
+const auth = {
+  getSession: async () => ({ data: { session: U ? { user: U, access_token: "test" } : null } }),
+  onAuthStateChange(cb) { authCb = cb; },
+  signInWithPassword: async ({ email, password }) => {
+    if (password !== "bonmdp") return err("Invalid login credentials");
+    U = { id: email.split("@")[0], email }; localStorage.setItem("fake-user", JSON.stringify(U)); return { data: { user: U }, error: null };
+  },
+  mfa: {
+    getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: localStorage.getItem("fake-aal") || "aal1" }, error: null }),
+    listFactors: async () => { const f = JSON.parse(localStorage.getItem("fake-factors") || "[]"); return { data: { all: f, totp: f.filter((x) => x.status === "verified") }, error: null }; },
+    unenroll: async () => { localStorage.setItem("fake-factors", "[]"); return { data: {}, error: null }; },
+    enroll: async () => { localStorage.setItem("fake-factors", JSON.stringify([{ id: "f1", status: "unverified" }]));
+      return { data: { id: "f1", totp: { qr_code: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><rect width='1' height='1'/></svg>", secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/Blip:test?secret=JBSWY3DPEHPK3PXP" } }, error: null }; },
+    challengeAndVerify: async ({ code }) => { if (code !== "123456") return err("Invalid TOTP code entered");
+      localStorage.setItem("fake-factors", JSON.stringify([{ id: "f1", status: "verified" }])); localStorage.setItem("fake-aal", "aal2"); return { data: {}, error: null }; },
+  },
+  signOut: async () => { U = null; authCb && authCb("SIGNED_OUT", null); },
+  signInAnonymously: async () => {
+    U = { id: "g" + Date.now(), is_anonymous: true };
+    localStorage.setItem("fake-user", JSON.stringify(U));
+    setTimeout(() => authCb && authCb("SIGNED_IN", { user: U }), 10);
+    return { data: { user: U }, error: null };
+  },
+};
+
+// ================= 6. Temps réel : canaux entre onglets via BroadcastChannel =================
+function channel(name) {
+  const ch = {
+    h: [],
+    on(type, f, cb) { this.h.push([type, f, cb]); return this; },
+    subscribe(cb) {
+      const fire = (pred, arg) => this.h.filter(pred).forEach((x) => x[2](arg));
+      if (name.startsWith("convoy:")) {
+        this.bc = new BroadcastChannel(name);
+        this.bc.onmessage = (e) => fire((x) => x[0] === "broadcast" && x[1].event === e.data.event, { payload: e.data.payload });
+      }
+      if (name.startsWith("cvdb-")) {
+        this.b2 = new BroadcastChannel("cvupd");
+        this.b2.onmessage = (e) => fire((x) => x[1].table === "convoys", { new: e.data });
+        this.b3 = new BroadcastChannel("dbchg");
+        this.b3.onmessage = () => fire((x) => x[1].table === "convoy_members", {});
+      }
+      cb && setTimeout(() => cb("SUBSCRIBED"), 50);
+      return this;
+    },
+    send(m) { this.bc && this.bc.postMessage(m); },
+  };
+  return ch;
+}
+
+// ================= Client : ce que l'app reçoit à la place de supabase-js =================
 export function createClient() {
   return {
-    auth: {
-      getSession: async () => ({ data: { session: U ? { user: U, access_token: "test" } : null } }),
-      onAuthStateChange(cb) { authCb = cb; },
-      signInWithPassword: async ({ email, password }) => {
-        if (password !== "bonmdp") return err("Invalid login credentials");
-        U = { id: email.split("@")[0], email }; localStorage.setItem("fake-user", JSON.stringify(U)); return { data: { user: U }, error: null };
-      },
-      mfa: {
-        getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: localStorage.getItem("fake-aal") || "aal1" }, error: null }),
-        listFactors: async () => { const f = JSON.parse(localStorage.getItem("fake-factors") || "[]"); return { data: { all: f, totp: f.filter((x) => x.status === "verified") }, error: null }; },
-        unenroll: async () => { localStorage.setItem("fake-factors", "[]"); return { data: {}, error: null }; },
-        enroll: async () => { localStorage.setItem("fake-factors", JSON.stringify([{ id: "f1", status: "unverified" }]));
-          return { data: { id: "f1", totp: { qr_code: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'><rect width='1' height='1'/></svg>", secret: "JBSWY3DPEHPK3PXP", uri: "otpauth://totp/Blip:test?secret=JBSWY3DPEHPK3PXP" } }, error: null }; },
-        challengeAndVerify: async ({ code }) => { if (code !== "123456") return err("Invalid TOTP code entered");
-          localStorage.setItem("fake-factors", JSON.stringify([{ id: "f1", status: "verified" }])); localStorage.setItem("fake-aal", "aal2"); return { data: {}, error: null }; },
-      },
-      signOut: async () => { U = null; authCb && authCb("SIGNED_OUT", null); },
-      signInAnonymously: async () => {
-        U = { id: "g" + Date.now(), is_anonymous: true };
-        localStorage.setItem("fake-user", JSON.stringify(U));
-        setTimeout(() => authCb && authCb("SIGNED_IN", { user: U }), 10);
-        return { data: { user: U }, error: null };
-      },
-    },
+    auth,
     realtime: { setAuth: async () => {} },
     from: (t) => new Query(t),
     rpc: async (n, a) => (rpc[n] ? rpc[n](a || {}) : { data: null, error: null }),
-    channel(name) {
-      const ch = {
-        h: [],
-        on(type, f, cb) { this.h.push([type, f, cb]); return this; },
-        subscribe(cb) {
-          const fire = (pred, arg) => this.h.filter(pred).forEach((x) => x[2](arg));
-          if (name.startsWith("convoy:")) {
-            this.bc = new BroadcastChannel(name);
-            this.bc.onmessage = (e) => fire((x) => x[0] === "broadcast" && x[1].event === e.data.event, { payload: e.data.payload });
-          }
-          if (name.startsWith("cvdb-")) {
-            this.b2 = new BroadcastChannel("cvupd");
-            this.b2.onmessage = (e) => fire((x) => x[1].table === "convoys", { new: e.data });
-            this.b3 = new BroadcastChannel("dbchg");
-            this.b3.onmessage = () => fire((x) => x[1].table === "convoy_members", {});
-          }
-          cb && setTimeout(() => cb("SUBSCRIBED"), 50);
-          return this;
-        },
-        send(m) { this.bc && this.bc.postMessage(m); },
-      };
-      return ch;
-    },
+    channel,
     removeChannel(c) { c.bc?.close(); c.b2?.close(); c.b3?.close(); },
   };
 }
