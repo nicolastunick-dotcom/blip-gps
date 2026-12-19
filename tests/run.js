@@ -63,6 +63,7 @@ async function open(ctx, opts = {}) {
     const u = r.request().url();
     if (/supabase-js/.test(u)) return r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: opts.sb ? FAKE_SB.replace('let U = JSON.parse(localStorage.getItem("fake-user") || "null")', opts.sb === "guest" ? "let U = null" : 'let U = JSON.parse(localStorage.getItem("fake-user") || "null")') : "throw 0" });
     if (u.startsWith(BASE)) return r.continue();
+    if (/valhalla/.test(u)) { const v = JSON.parse(OSRM); v.routes = v.routes.slice(0, 1); v.routes[0].duration *= 1.3; return opts.valDown ? r.abort() : r.fulfill({ contentType: "application/json", body: JSON.stringify(v) }); }
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
@@ -75,10 +76,10 @@ async function open(ctx, opts = {}) {
     Object.defineProperty(window, "maplibregl", { configurable: true, get: () => ml, set(v) { const M = v.Map; v.Map = class extends M { constructor(o) { super(o); window.__map = this; } }; ml = v; } });
   });
   await p.addInitScript((o) => {
-    localStorage.setItem("blip-cfg", JSON.stringify({ voice: false, mapStyle: "neon" }));
+    localStorage.setItem("blip-cfg", JSON.stringify(Object.assign({ voice: false, mapStyle: "neon" }, o.cfg || {})));
     if (!o.firstRun) localStorage.setItem("blip-onb", "1");
     if (o.user && !sessionStorage.getItem("t-init")) { sessionStorage.setItem("t-init", 1); localStorage.setItem("fake-user", JSON.stringify({ id: o.user, email: o.user + "@test" })); }
-  }, { user: opts.user, firstRun: opts.firstRun });
+  }, { user: opts.user, firstRun: opts.firstRun, cfg: opts.cfg });
   if (opts.said) await p.addInitScript((t) => { // faux micro : il entend la phrase donnée, puis se ferme
     window.webkitSpeechRecognition = class extends EventTarget { start() { setTimeout(() => { this.onresult && this.onresult({ results: [[{ transcript: t }]] }); setTimeout(() => this.onend && this.onend(), 30); }, 300); } stop() {} abort() {} };
     window.SpeechRecognition = undefined;
@@ -347,6 +348,17 @@ function along(c, d) {
     check(/Convoi/.test(await txt(p, "#hubTitle")) && (await p.locator("#hub button:text-is('Créer')").count()) > 0, "le bouton Convoi n'ouvre pas le convoi");
     check(!(await p.locator("#hubTabs").isVisible()), "les onglets Amis/Messages s'affichent dans le convoi");
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/convoi.png" });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Éviter les péages : vrai trajet sans péage proposé et choisi d'office", async () => {
+    const ctx = await newCtx();
+    const p = await open(ctx, { cfg: { avoidToll: true } });
+    await searchAndPick(p);
+    await p.locator("#bGo").waitFor({ state: "visible", timeout: 8000 });
+    const t = await txt(p, "#opts");
+    check(/Sans péages/.test(t), "pas d'option « Sans péages » : " + t.slice(0, 120));
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
   });

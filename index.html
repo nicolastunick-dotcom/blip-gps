@@ -228,7 +228,7 @@ body.nav #side button+button{border-top:none;border-bottom:1px solid var(--line)
 
 #toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
 body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
-.me{width:46px;height:46px}
+.me{width:58px;height:58px}.me svg{width:100%;height:100%;display:block}.me.back{width:96px;height:96px}
 .wp{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 0 0 3px #0007,0 0 22px var(--acc)}
 .maplibregl-ctrl-attrib{font-size:10px}
 .maplibregl-ctrl-bottom-right{bottom:auto;top:calc(env(safe-area-inset-top) + 66px);right:auto;left:8px}
@@ -1128,11 +1128,21 @@ const VEH={arrow:["Flèche",'<svg viewBox="0 0 44 44" width="46" height="46"><de
 // teintes dérivées d'une couleur : plus claire / plus sombre
 function tint(hex,k){let n=parseInt(String(hex).replace("#",""),16);if(isNaN(n))n=0xeceef2;let r=n>>16,g=n>>8&255,b=n&255;
   const f=c=>Math.round(k>=0?c+(255-c)*k:c*(1+k));return "#"+[f(r),f(g),f(b)].map(x=>Math.max(0,Math.min(255,x)).toString(16).padStart(2,"0")).join("")}
+// Vues de derrière (carte penchée en 3D) : grosses, debout face à l'écran, halo au sol, comme dans un jeu.
+VEH.car[3]="<svg viewBox=\"0 0 88 88\" width=\"88\" height=\"88\"><defs><linearGradient id=\"rcB%I\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"%L\"/><stop offset=\".45\" stop-color=\"%C\"/><stop offset=\"1\" stop-color=\"%D\"/></linearGradient><linearGradient id=\"rcS%I\" x1=\"0\" x2=\"1\"><stop offset=\"0\" stop-color=\"%D\"/><stop offset=\".12\" stop-color=\"%C\"/><stop offset=\".88\" stop-color=\"%C\"/><stop offset=\"1\" stop-color=\"%D\"/></linearGradient><linearGradient id=\"rcG%I\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#7d8ca0\"/><stop offset=\".4\" stop-color=\"#1c2533\"/><stop offset=\"1\" stop-color=\"#0a0e15\"/></linearGradient><filter id=\"rcF%I\" x=\"-30%\" y=\"-60%\" width=\"160%\" height=\"220%\"><feGaussianBlur stdDeviation=\"2.2\"/></filter><filter id=\"rcL%I\" x=\"-80%\" y=\"-200%\" width=\"260%\" height=\"500%\"><feGaussianBlur stdDeviation=\"1.6\"/></filter></defs><ellipse cx=\"44\" cy=\"71\" rx=\"34\" ry=\"11\" fill=\"%C\" opacity=\".22\"/><ellipse cx=\"44\" cy=\"71\" rx=\"34\" ry=\"11\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"1.2\"/><ellipse cx=\"44\" cy=\"70\" rx=\"29\" ry=\"5\" fill=\"#000\" opacity=\".55\" filter=\"url(#rcF%I)\"/><rect x=\"17\" y=\"58\" width=\"11\" height=\"14\" rx=\"3.5\" fill=\"#111216\"/><rect x=\"60\" y=\"58\" width=\"11\" height=\"14\" rx=\"3.5\" fill=\"#111216\"/><path d=\"M25 41 30.5 22.5Q31.5 20 34.5 20H53.5Q56.5 20 57.5 22.5L63 41Z\" fill=\"url(#rcS%I)\" stroke=\"#121318\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M29.5 39 33.6 25Q34.2 23.4 36 23.4H52Q53.8 23.4 54.4 25L58.5 39Z\" fill=\"url(#rcG%I)\"/><path d=\"M35.5 25 38 25 33.5 38 31 38Z\" fill=\"#fff\" opacity=\".28\"/><path d=\"M15 47Q15 40 22 40H66Q73 40 73 47V61Q73 66 68 66H20Q15 66 15 61Z\" fill=\"url(#rcB%I)\" stroke=\"#121318\" stroke-width=\"1.4\"/><path d=\"M18 42.5H70\" stroke=\"#fff\" stroke-opacity=\".45\" stroke-width=\"1.1\"/><rect x=\"17.5\" y=\"45\" width=\"15\" height=\"6\" rx=\"2.2\" fill=\"#ff2a3d\" filter=\"url(#rcL%I)\" opacity=\".9\"/><rect x=\"55.5\" y=\"45\" width=\"15\" height=\"6\" rx=\"2.2\" fill=\"#ff2a3d\" filter=\"url(#rcL%I)\" opacity=\".9\"/><rect x=\"18\" y=\"45.5\" width=\"14\" height=\"5\" rx=\"2\" fill=\"#ff4a5a\" stroke=\"#5a0710\" stroke-width=\".8\"/><rect x=\"56\" y=\"45.5\" width=\"14\" height=\"5\" rx=\"2\" fill=\"#ff4a5a\" stroke=\"#5a0710\" stroke-width=\".8\"/><rect x=\"37\" y=\"51\" width=\"14\" height=\"6\" rx=\"1.2\" fill=\"#f4f6fa\" stroke=\"#121318\" stroke-width=\".7\"/><path d=\"M38.2 51.6h1.8v4.8h-1.8z\" fill=\"#2a54c9\"/><path d=\"M17 60.5H71V63Q71 66 68 66H20Q17 66 17 63Z\" fill=\"%D\" opacity=\".85\"/></svg>";
+VEH.moto[3]="<svg viewBox=\"0 0 88 88\" width=\"88\" height=\"88\"><defs><linearGradient id=\"rmB%I\" x1=\"0\" x2=\"1\"><stop offset=\"0\" stop-color=\"%D\"/><stop offset=\".5\" stop-color=\"%L\"/><stop offset=\"1\" stop-color=\"%D\"/></linearGradient><linearGradient id=\"rmT%I\" x1=\"0\" x2=\"1\"><stop offset=\"0\" stop-color=\"#050506\"/><stop offset=\".5\" stop-color=\"#3b3c42\"/><stop offset=\"1\" stop-color=\"#050506\"/></linearGradient><linearGradient id=\"rmX%I\" x1=\"0\" x2=\"1\"><stop offset=\"0\" stop-color=\"#6d7078\"/><stop offset=\".45\" stop-color=\"#f1f3f7\"/><stop offset=\"1\" stop-color=\"#55585f\"/></linearGradient><filter id=\"rmF%I\" x=\"-60%\" y=\"-60%\" width=\"220%\" height=\"220%\"><feGaussianBlur stdDeviation=\"2\"/></filter><filter id=\"rmL%I\" x=\"-100%\" y=\"-200%\" width=\"300%\" height=\"500%\"><feGaussianBlur stdDeviation=\"1.5\"/></filter></defs><ellipse cx=\"44\" cy=\"71\" rx=\"34\" ry=\"11\" fill=\"%C\" opacity=\".22\"/><ellipse cx=\"44\" cy=\"71\" rx=\"34\" ry=\"11\" fill=\"none\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"1.2\"/><ellipse cx=\"44\" cy=\"71\" rx=\"12\" ry=\"4\" fill=\"#000\" opacity=\".6\" filter=\"url(#rmF%I)\"/><path d=\"M22 21 30 23M66 21 58 23\" stroke=\"#1b1c20\" stroke-width=\"2\"/><ellipse cx=\"20\" cy=\"20\" rx=\"4\" ry=\"2.8\" fill=\"#2a2b31\" stroke=\"#0d0e11\"/><ellipse cx=\"68\" cy=\"20\" rx=\"4\" ry=\"2.8\" fill=\"#2a2b31\" stroke=\"#0d0e11\"/><path d=\"M24 26H64\" stroke=\"#1b1c20\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M21 26h5M62 26h5\" stroke=\"#55575e\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M33 25Q44 19 55 25L53 36H35Z\" fill=\"url(#rmB%I)\" stroke=\"#121318\" stroke-width=\"1.2\"/><rect x=\"28\" y=\"47\" width=\"7\" height=\"16\" rx=\"3.5\" fill=\"url(#rmX%I)\" stroke=\"#2b2d33\" stroke-width=\".8\"/><rect x=\"53\" y=\"47\" width=\"7\" height=\"16\" rx=\"3.5\" fill=\"url(#rmX%I)\" stroke=\"#2b2d33\" stroke-width=\".8\"/><rect x=\"37.5\" y=\"49\" width=\"13\" height=\"23\" rx=\"6.5\" fill=\"url(#rmT%I)\"/><path d=\"M32 35H56L52 52Q44 55 36 52Z\" fill=\"url(#rmB%I)\" stroke=\"#121318\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M36 33Q44 29 52 33L50.5 41Q44 43 37.5 41Z\" fill=\"#1e1f24\" stroke=\"#0d0e11\"/><path d=\"M39 37.5H49\" stroke=\"#fff\" stroke-opacity=\".18\" stroke-width=\"1\"/><rect x=\"39\" y=\"44\" width=\"10\" height=\"3.6\" rx=\"1.6\" fill=\"#ff2a3d\" filter=\"url(#rmL%I)\"/><rect x=\"39.4\" y=\"44.2\" width=\"9.2\" height=\"3\" rx=\"1.4\" fill=\"#ff5262\"/><path d=\"M37 44.5 33 47M51 44.5 55 47\" stroke=\"#ffb020\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><rect x=\"40\" y=\"50\" width=\"8\" height=\"4.6\" rx=\".8\" fill=\"#f4f6fa\" stroke=\"#121318\" stroke-width=\".6\"/></svg>";
 let vehN=0;
-function vehSVG(k,col){const v=VEH[k]||VEH.arrow,c=col||cfg.vehColor||v[2],i=++vehN;
-  return v[1].replace(/%C/g,c).replace(/%L/g,tint(c,.55)).replace(/%M/g,tint(c,-.25)).replace(/%D/g,tint(c,-.55)).replace(/%I/g,"_"+i)}
+function vehSVG(k,col,back){const v=VEH[k]||VEH.arrow,c=col||cfg.vehColor||v[2],i=++vehN;
+  return v[back&&v[3]?3:1].replace(/%C/g,c).replace(/%L/g,tint(c,.55)).replace(/%M/g,tint(c,-.25)).replace(/%D/g,tint(c,-.55)).replace(/%I/g,"_"+i)}
 meEl.innerHTML=vehSVG(cfg.vehicle);
 const meM=new maplibregl.Marker({element:meEl,rotationAlignment:"map",pitchAlignment:"map"});
+let meBack=null,meH=0;
+function meSync(force){const back=!!(VEH[cfg.vehicle]||VEH.arrow)[3]&&map.getPitch()>20;
+  if(back!==meBack||force){meBack=back;meEl.className="me"+(back?" back":"");meEl.innerHTML=vehSVG(cfg.vehicle,null,back);
+    meM.setPitchAlignment(back?"viewport":"map").setRotationAlignment(back?"viewport":"map").setOffset(back?[0,-28]:[0,0])}
+  meM.setRotation(back?Math.max(-20,Math.min(20,((meH-map.getBearing()+540)%360)-180)):meH)}
+function meRot(h){meH=h;meSync();return meM}
+map.on("pitch",()=>meSync());map.on("rotate",()=>{if(meBack)meSync()});
 const wpEl=document.createElement("div");wpEl.className="wp";
 wpEl.innerHTML="<i></i>";
 const wpM=new maplibregl.Marker({element:wpEl,anchor:"bottom"});
@@ -1217,7 +1227,7 @@ function onPos(ll,hd,spd){
   const prev=pos;pos=ll;
   if(hd!=null&&!isNaN(hd)&&(spd==null||spd>0.8))heading=hd;
   else if(prev&&dist(prev,ll)>3)heading=brg(prev,ll);
-  if(!meM._map)meM.setLngLat(ll).setRotation(heading).addTo(map);
+  if(!meM._map){meM.setLngLat(ll).addTo(map);meRot(heading)}
   if(first){first=false;disp=ll.slice();dispH=heading;if(!dest){follow=true;camK=1;camZ=null;camNow(true)}hideSplash();setTimeout(()=>{try{gazetteer()}catch(e){}},5000);setTimeout(()=>{try{logVisit()}catch(e){}},8000)}
   if(Date.now()-lastSave>10000){lastSave=Date.now();try{localStorage.setItem("blip-last",JSON.stringify([+ll[0].toFixed(5),+ll[1].toFixed(5)]))}catch(e){}}
   recBtn();
@@ -1255,7 +1265,7 @@ function loop(){
   if(!disp||dist(disp,tgt)>200)disp=tgt.slice();
   else{const k=1-Math.exp(-dt/.22);disp=[disp[0]+(tgt[0]-disp[0])*k,disp[1]+(tgt[1]-disp[1])*k]}
   dispH=angLerp(dispH,headTarget(),1-Math.exp(-dt/.28));
-  meM.setLngLat(disp).setRotation(dispH);
+  meM.setLngLat(disp);meRot(dispH);
   if(nav&&R&&R.onRoute&&R.dAlong!=null&&now-trimT>120){trimT=now;trimRoute(Math.max(0,R.dAlong+adv-3))}
   if(!follow){if(nav&&!touching&&Date.now()-lastTouch>12000){follow=true;gpsDot();recBtn();lockCam()}else return}
   if(touching)return;
@@ -1432,22 +1442,29 @@ async function route(fit){
     const ex=[cfg.avoidToll&&"toll",cfg.avoidMotorway&&"motorway",cfg.avoidFerry&&"ferry"].filter(Boolean);
     const brgP=nav&&fixV>2?`&bearings=${Math.round(heading)},60;`:"";
     const u=`https://router.project-osrm.org/route/v1/driving/${pos[0]},${pos[1]};${dest[0]},${dest[1]}?overview=full&geometries=geojson&steps=true&alternatives=${nav?"false":"3"}${brgP}`;
-    const j=await getJSON(u,10000,1);
-    if(j.code!=="Ok"||!j.routes.length)throw new Error(j.code==="NoRoute"?"noroute":"no route");
-    const rs=j.routes.slice();
+    // Péages / autoroutes / ferries à éviter : le serveur OSRM gratuit ne sait pas les exclure,
+    // on demande en parallèle à Valhalla (OSM) un trajet qui les exclut vraiment.
+    const vP=ex.length?valhalla(ex,!nav):Promise.resolve([]);
+    let j;try{j=await getJSON(u,10000,1)}catch(e){j={code:"Err"}}
+    const vr=await vP;
+    if((j.code!=="Ok"||!j.routes||!j.routes.length)&&!vr.length)throw new Error(j.code==="NoRoute"?"noroute":"no route");
+    const rs=j.code==="Ok"&&j.routes&&j.routes.length?j.routes.slice():[vr[0]];
     // Le serveur gratuit ne renvoie souvent qu'un seul trajet sur les petites distances :
     // on en cherche d'autres en forçant un passage de chaque côté, comme Waze en propose.
     if(!nav&&rs.length<3&&dist(pos,dest)>2500){const more=await viaAlts(rs);if(dest&&more.length)rs.push(...more)}
-    const pen=rt=>rt.legs[0].steps.reduce((a,st)=>a+((st.intersections||[]).some(x=>(x.classes||[]).some(c=>ex.includes(c)))?st.distance:0),0);
+    const pen=rt=>rt._clean?0:rt.legs[0].steps.reduce((a,st)=>a+((st.intersections||[]).some(x=>(x.classes||[]).some(c=>ex.includes(c)))?st.distance:0),0);
     const fast=rs.slice().sort((a,b)=>a.duration-b.duration)[0];
     const short=rs.slice().sort((a,b)=>a.distance-b.distance)[0];
     const opts=[{k:"fast",lab:"Le plus rapide",rt:fast}];
     if(short!==fast)opts.push({k:"short",lab:"Le plus court",rt:short});
     rs.filter(rt=>rt!==fast&&rt!==short).sort((a,b)=>a.duration-b.duration).slice(0,Math.max(0,3-opts.length)).forEach((rt,i)=>opts.push({k:"alt"+i,lab:viaName(rt,fast),rt}));
     if(ex.length){
-      const best=rs.map(rt=>({rt,p:pen(rt)})).sort((a,b)=>a.p-b.p||a.rt.duration-b.rt.duration)[0];
+      // OSRM ne marque pas les péages : seul un trajet Valhalla garantit « sans péage ».
+      const sure=!ex.includes("toll")||vr.length;
+      const best=(vr.length?vr:rs).map(rt=>({rt,p:pen(rt)})).sort((a,b)=>a.p-b.p||a.rt.duration-b.rt.duration)[0];
+      if(!sure)best.p=Math.max(best.p,1);
       const word=ex.map(e=>({toll:"péages",motorway:"autoroutes",ferry:"ferries"}[e])).join(", ");
-      const o={k:"pref",lab:best.p>0?"Évite au mieux":"Sans "+word,rt:best.rt,note:best.p>0?fmtD(best.p)+" non évitables":""};
+      const o={k:"pref",lab:best.p>0?"Évite au mieux":"Sans "+word,rt:best.rt,note:!sure?"péages non vérifiables pour l'instant":best.p>0?fmtD(best.p)+" non évitables":""};
       const same=opts.find(x=>x.rt===best.rt);
       if(same){same.k2="pref";same.lab+=(best.p>0?"":" · sans "+word)}else opts.unshift(o);
     }
@@ -1465,6 +1482,15 @@ async function route(fit){
 // Trajets de rechange : un point de passage à gauche puis à droite du milieu du trajet.
 // On ne garde que ceux qui sont vraiment différents (moins de 70 % de route commune)
 // et pas absurdes (au plus 40 % plus longs en temps, sans demi-tour).
+async function valhalla(ex,alts){
+  try{
+    const o={};if(ex.includes("toll"))o.exclude_tolls=true;if(ex.includes("motorway"))o.exclude_highways=true;if(ex.includes("ferry"))o.exclude_ferries=true;
+    const a={lat:pos[1],lon:pos[0]};if(nav&&fixV>2){a.heading=Math.round(heading);a.heading_tolerance=60}
+    const q={locations:[a,{lat:dest[1],lon:dest[0]}],costing:"auto",costing_options:{auto:o},format:"osrm",shape_format:"geojson",language:"fr-FR",alternates:alts?2:0};
+    const j=await getJSON("https://valhalla1.openstreetmap.de/route?json="+encodeURIComponent(JSON.stringify(q)),12000);
+    return j&&j.code==="Ok"&&j.routes?j.routes.filter(r=>r.legs&&r.legs[0]&&r.legs[0].steps&&r.geometry&&r.geometry.coordinates).map(r=>(r._clean=true,r)):[];
+  }catch(e){return[]}
+}
 async function viaAlts(rs){
   const base=rs[0],c=base.geometry.coordinates,D=dist(pos,dest),kx=111320*Math.cos(pos[1]*Math.PI/180);
   const ang=Math.atan2((dest[1]-pos[1])*110540,(dest[0]-pos[0])*kx),brg=Math.round((450-ang*180/Math.PI)%360),mid=c[Math.floor(c.length/2)];
@@ -3226,7 +3252,7 @@ setInterval(()=>{if(user&&msgs.some(m=>m.lng!=null))drawMsgMarkers()},60000);
 function saveCfg(){try{localStorage.setItem("blip-cfg",JSON.stringify(cfg))}catch(e){}}
 function applyCfg(){
   $("spdu").textContent=spLab().toUpperCase();$("spdb").classList.toggle("hide",!cfg.speedo);
-  meEl.innerHTML=vehSVG(cfg.vehicle);
+  meSync(true);
   try{map.setLayoutProperty("poi","visibility",cfg.pois?"visible":"none")}catch(e){}
   if(!cfg.traffic||ttOk===false)ttOk=null;addTraffic();
   drawMsgMarkersSafe();keepAwake();
@@ -3339,7 +3365,7 @@ function setVehicle(){page("Infos sur le véhicule",B=>{
   const cr=el("div","vcols");cols.forEach(c=>{const b=el("button",c.toLowerCase()===String(cur).toLowerCase()?"on":"");b.type="button";b.style.background=c;b.setAttribute("aria-label","Couleur "+c);
     b.onclick=()=>{cfg.vehColor=c;saveCfg();applyCfg();setVehicle()};cr.append(b)});
   const pk=el("label","vcust");pk.title="Autre couleur";const ci=el("input");ci.type="color";ci.value=/^#[0-9a-f]{6}$/i.test(cur)?cur:"#ff3fb4";ci.setAttribute("aria-label","Choisir une autre couleur");
-  ci.oninput=()=>{cfg.vehColor=ci.value;saveCfg();meEl.innerHTML=vehSVG(cfg.vehicle);vg.querySelectorAll(".vic").forEach((x,j)=>x.innerHTML=vehSVG(Object.keys(VEH)[j]))};ci.onchange=()=>setVehicle();
+  ci.oninput=()=>{cfg.vehColor=ci.value;saveCfg();meSync(true);vg.querySelectorAll(".vic").forEach((x,j)=>x.innerHTML=vehSVG(Object.keys(VEH)[j]))};ci.onchange=()=>setVehicle();
   pk.append(ci);cr.append(pk);B.append(cr);
   B.append(el("div","sh","Carburant préféré"));
   const g=el("div","sg");Object.entries(FUELS).forEach(([k,[l]])=>{const r=sRow("f",l,null,el("span","val",cfg.fuel===k?"✓":""),()=>{cfg.fuel=k;saveCfg();setVehicle()});g.append(r)});B.append(g);
@@ -3358,7 +3384,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797687734";
+const APP_VER="1797688842";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
