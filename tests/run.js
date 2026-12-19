@@ -418,6 +418,25 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Récompenses : km GPS comptés, palier 250 km, peinture Or, Comète verrouillée", async () => {
+    const ctx = await newCtx(); await ctx.addInitScript(() => { if (!sessionStorage.getItem("rw")) { sessionStorage.setItem("rw", 1); localStorage.setItem("blip-km", "249.9"); } });
+    const p = await open(ctx);
+    // vrais déplacements GPS : 4 pas de 50 m -> passe les 250 km, popup « Légende »
+    for (let i = 1; i <= 4; i++) { await ctx.setGeolocation({ latitude: START.latitude + i * 0.00045, longitude: START.longitude }); await p.waitForTimeout(1300); }
+    check(await p.locator("#rwPop.on").count() === 1 && /Légende/.test(await p.locator("#rwPop").innerText()), "pas de popup au palier 250 km");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/rw-pop.png" });
+    await p.click("#bMenu").catch(() => {}); await p.waitForTimeout(250); await p.click("#bSet"); await p.waitForTimeout(300);
+    await p.click("#setBody button:has-text('Récompenses')"); await p.waitForTimeout(300);
+    check(await p.locator(".rwt.ok").count() === 4, "250 km devraient débloquer 4 paliers");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/rw-page.png" });
+    await p.click("#setBody button:has-text('Choisir ma peinture')"); await p.waitForTimeout(300);
+    check(await p.locator(".paints button.lk").count() === 1, "seul Arc-en-ciel devrait rester verrouillé");
+    check(await p.locator(".vpick button.lk").count() === 1, "la Comète devrait être verrouillée");
+    await p.click(".paints button:has-text('Or')"); await p.waitForTimeout(300);
+    check(await p.evaluate(() => document.querySelector(".me").className.includes("p-gold")), "peinture or non appliquée");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/rw-paint.png" });
+    await ctx.close();
+  });
   await test("Photo de profil : avatar Blip choisi, visible dans Amis", async () => {
     const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u8" });
     await openHub(p);
