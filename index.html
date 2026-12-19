@@ -1826,6 +1826,16 @@ async function command(raw,onlyDest){
   return last;
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+// Musique : on dit à iOS (API Audio Session de Safari 16.4+) quand le micro est ouvert, et dès
+// qu'il se ferme on repasse en son « passager » : la musique des autres applis peut reprendre,
+// et les annonces de Blip la baissent au lieu de la couper. Sans cette API, rien ne change.
+const AS=navigator.audioSession;let micN=0;
+function audioMode(){try{if(AS)AS.type=(micN>0||agentOn)?"play-and-record":"transient"}catch(e){}}
+if(SR&&SR.prototype&&SR.prototype.start){const st0=SR.prototype.start;
+  SR.prototype.start=function(){micN++;audioMode();let done=false;const end=()=>{if(done)return;done=true;micN=Math.max(0,micN-1);setTimeout(audioMode,150)};
+    this.addEventListener("end",end);this.addEventListener("error",()=>setTimeout(end,300));
+    try{return st0.apply(this,arguments)}catch(e){end();throw e}}}
+audioMode();
 function listen(){
   if(!SR){toast("Vocal indisponible ici : touche la recherche et utilise le micro du clavier");$("q").focus();return}
   const r=new SR();r.lang="fr-FR";r.interimResults=false;r.maxAlternatives=1;
@@ -2022,25 +2032,26 @@ async function startAgent(first){
     if(tk==="premium"){agentGen++;$("bMic").classList.remove("on");openPay("Lucia, la copilote IA, est réservée au Premium. Les commandes vocales simples restent gratuites.");if(first&&first.length>2)command(first);return}
     const {Conversation}=await import("./vendor/elevenlabs-client-1.39.0.mjs");
     if(g!==agentGen)return;
+    try{if(AS)AS.type="play-and-record"}catch(e){}
     const c=await Conversation.startSession({
       conversationToken:tk,connectionType:"webrtc",
       dynamicVariables:{amis:user?(friends.filter(f=>f.status==="accepted").map(f=>aliases[f.id]?aliases[f.id]+" (pseudo "+f.pseudo+")":f.pseudo).join(", ")||"Aucun ami pour l'instant"):"Pas connecté : les messages ne marchent pas",lieux:favs.length?favs.map(f=>f.name).join(", "):"Aucun lieu enregistré pour l'instant"},
       clientTools:tools,
-      onConnect:()=>{if(g!==agentGen)return;agentOn=true;$("bMic").classList.remove("on");$("bMic").classList.add("agent");if(!(first&&first.length>2)){beep();toast("Lucia t'écoute")}},
-      onDisconnect:()=>{if(g!==agentGen)return;agentOn=false;conv=null;$("bMic").classList.remove("on","agent");if(wakeOn)setTimeout(runWake,900)},
+      onConnect:()=>{if(g!==agentGen)return;agentOn=true;audioMode();$("bMic").classList.remove("on");$("bMic").classList.add("agent");if(!(first&&first.length>2)){beep();toast("Lucia t'écoute")}},
+      onDisconnect:()=>{if(g!==agentGen)return;agentOn=false;conv=null;audioMode();$("bMic").classList.remove("on","agent");if(wakeOn)setTimeout(runWake,900)},
       onError:e=>{console.warn(e);toast("Lucia : erreur de connexion")}
     });
     if(g!==agentGen){try{await c.endSession()}catch(e){}return}
     conv=c;
     if(first&&first.length>2){try{conv.sendUserMessage(first)}catch(e){}}
   }catch(e){
-    console.warn(e);if(g!==agentGen)return;agentOn=false;conv=null;$("bMic").classList.remove("on","agent");
+    console.warn(e);audioMode();if(g!==agentGen)return;agentOn=false;conv=null;audioMode();$("bMic").classList.remove("on","agent");
     toast("Copilote indisponible, je passe en vocal simple");
     if(first&&first.length>2)command(first);else listen();
     if(wakeOn)setTimeout(runWake,1500);
   }
 }
-async function stopAgent(quiet){agentGen++;const c=conv;conv=null;agentOn=false;$("bMic").classList.remove("on","agent");try{await c?.endSession()}catch(e){}if(!quiet)toast("Lucia coupée")}
+async function stopAgent(quiet){agentGen++;const c=conv;conv=null;agentOn=false;$("bMic").classList.remove("on","agent");try{await c?.endSession()}catch(e){}audioMode();if(!quiet)toast("Lucia coupée")}
 
 // ---------- Mot de réveil : « Lucia » ----------
 const WAKE=/\b(lucia|lucie|lucya|luzia|loucia|lussia)\b/;
@@ -3016,7 +3027,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797678175";
+const APP_VER="1797678346";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
