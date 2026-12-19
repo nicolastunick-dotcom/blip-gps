@@ -85,7 +85,11 @@ svg{display:block}
 #bRec{align-self:center;height:44px;padding:0 18px;border-radius:22px;display:flex;align-items:center;gap:8px;font:700 15px var(--fb);background:var(--glass);border:1px solid var(--cy);box-shadow:0 6px 18px rgba(34,242,255,.3);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);margin-bottom:-56px}
 #bRec svg{width:18px;height:18px}
 #bMic{align-self:flex-end;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,var(--acc),#a42bd6);box-shadow:0 12px 28px -6px color-mix(in srgb,var(--acc) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.18)}
-#bMic svg{width:26px;height:26px}
+#bMic svg,#bTalk svg{width:26px;height:26px}
+#bottom>#micRow{display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}#micRow>*{pointer-events:auto}#bMic{margin-left:auto}
+#bTalk{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,var(--cy),#2a7bff);box-shadow:0 12px 28px -6px rgba(34,242,255,.6),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.18)}
+#bTalk{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#bTalk.on{background:linear-gradient(145deg,#ff5a5f,#d6202a);animation:pulse 1s infinite}
 #bMic.agent{background:linear-gradient(145deg,var(--cy),#2a7bff);box-shadow:0 8px 24px rgba(34,242,255,.45)}
 #bMic.on{animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,63,180,.22)}}
@@ -282,7 +286,7 @@ body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 .go::before{content:"";position:absolute;inset:0 0 50% 0;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0));pointer-events:none}
 
 /* Micro en navigation */
-body.nav #bMic{width:72px;height:72px;position:relative}body.nav #bMic::after{content:"";position:absolute;inset:-22px}
+body.nav #bMic,body.nav #bTalk{width:72px;height:72px;position:relative}body.nav #bMic::after{content:"";position:absolute;inset:-22px}
 
 #nbi:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
 
@@ -444,7 +448,6 @@ button.sr{transition:background .15s}button.sr:active{background-color:var(--sf3
 
 /* Barre convoi : discrète, et jamais par-dessus la recherche */
 #cvBar button.x{background:var(--sf3);border:0}
-#cvBar #cvTalk.on{background:#e5484d;color:#fff}
 #res:not(.hide)~#cvBar{display:none!important}
 /* Divers : marqueur police, boutons du convoi, champs, toast, attribution carte, simulation */
 .mk.police i{background:linear-gradient(135deg,#2f5fd0,#1b3a8f);color:#fff;animation:none;padding:4px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 14px #2f5fd0}
@@ -658,7 +661,7 @@ body.sim #simTag{display:flex}
   <div class="plans"><button id="payM" type="button"><b>4,99 €</b><span>par mois</span></button><button id="payY" class="best" type="button"><em>−35 %</em><b>39 €</b><span>par an · 3,25 €/mois</span></button></div>
   <p class="fine">Sans engagement, résiliable à tout moment. Paiement sécurisé par Stripe. <a href="legal.html#cgv" target="_blank" rel="noopener">Conditions</a></p>
 </div></div>
-<div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvTalk" class="x" type="button" aria-label="Talkie : parler au convoi">🎙️</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
+<div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
 <div id="hub" class="ui glass hide">
   <h3><button id="hubBack" class="icb bk hide" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><span id="hubTitle">Amis</span><button id="hubClose" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></h3>
   <div id="hubTabs" class="seg" role="tablist"><button data-t="amis" type="button" role="tab">Amis</button><button data-t="msg" type="button" role="tab">Messages<span id="msgCnt" class="hide"></span></button></div>
@@ -680,9 +683,14 @@ body.sim #simTag{display:flex}
 
 <div id="bottom" class="ui">
   <button id="bRec" class="hide" aria-label="Recentrer sur ma position"><svg viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L14 21z" fill="#22f2ff"/></svg>Recentrer</button>
+  <div id="micRow">
+  <button id="bTalk" class="hide" type="button" aria-label="Talkie : parler au convoi">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 7V2.5"/><rect x="6" y="7" width="12" height="14.5" rx="2.5"/><path d="M9.5 11h5M9.5 13.5h5"/><circle cx="12" cy="17.6" r="1.3" fill="#fff"/></svg>
+  </button>
   <button id="bMic" aria-label="Parler à Lucia">
     <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
   </button>
+  </div>
   <div id="card" class="glass hide">
     <div class="h" id="ct">—</div>
     <div id="cs"></div>
@@ -3166,7 +3174,7 @@ function cvBarTxt(){ // bandeau seul : appelé souvent, ne touche pas au panneau
   $("cvTxt").textContent="Convoi « "+CV.name+" » · "+Math.min(live,n)+"/"+n+" en ligne";
 }
 function cvRefresh(){ // changement réel du convoi : bandeau + panneau
-  cvBarTxt();if(!$("hub").classList.contains("hide")&&!thread)renderHub();
+  cvBarTxt();$("bTalk").classList.toggle("hide",!CV);if(!$("hub").classList.contains("hide")&&!thread)renderHub();
 }
 function cvSend(force){
   if(navPreview||!cvChan||!pos||!user)return;const now=Date.now();
@@ -3204,16 +3212,23 @@ function cvDraw(){
 // ---------- Talkie-walkie du convoi ----------
 // shortcut: message vocal court (15 s) envoyé sur le canal privé du convoi, ni direct ni stockage ; passer à un serveur audio (LiveKit) pour du vrai direct.
 // La lecture passe par le mode audio « transient » de Lucia : la musique baisse au lieu de se couper.
-let tkRec=null,tkT=0,tkQ=Promise.resolve();
-async function tkToggle(){
-  if(tkRec)return tkRec.stop();
+// Comme un vrai talkie : on reste appuyé pour parler, on relâche pour envoyer.
+let tkRec=null,tkT=0,tkQ=Promise.resolve(),tkHold=false;
+function tkUp(){tkHold=false;if(tkRec&&tkRec.state==="recording")tkRec.stop()}
+async function tkDown(){
+  tkHold=true;if(tkRec)return;
   if(!cvChan||!window.MediaRecorder||!navigator.mediaDevices)return toast("Talkie indisponible sur ce téléphone");
   if(agentOn)return toast("Coupe Lucia avant de parler au convoi");
-  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast("Micro refusé : autorise-le dans les réglages")}
+  // le mains libres de Lucia garde le micro ouvert : on le met en pause le temps de parler (comme sayQ)
+  const w=wakeRec;if(w){wakeRec=null;try{w.onend=null;w.abort()}catch(e){}await new Promise(ok=>setTimeout(ok,300))}
+  const back=()=>{if(wakeOn&&!agentOn&&!wakeRec)setTimeout(runWake,300)};
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){back();return toast(e&&e.name==="NotAllowedError"?"Micro refusé : autorise-le dans les réglages":"Micro occupé : réessaie")}
+  // relâché avant que le micro soit prêt (ex. la 1re fois, la fenêtre d'autorisation de l'iPhone)
+  if(!tkHold||tkRec){st.getTracks().forEach(t=>t.stop());back();return toast("Micro prêt : reste appuyé pour parler")}
   micN++;audioMode();
-  const r=new MediaRecorder(st,{audioBitsPerSecond:24000}),ch=[];tkRec=r;$("cvTalk").classList.add("on");toast("🎙️ Parle… touche encore pour envoyer");
+  const r=new MediaRecorder(st,{audioBitsPerSecond:24000}),ch=[];tkRec=r;$("bTalk").classList.add("on");toast("🎙️ Parle… relâche pour envoyer");
   r.ondataavailable=e=>ch.push(e.data);
-  r.onstop=async()=>{clearTimeout(tkT);tkRec=null;$("cvTalk").classList.remove("on");st.getTracks().forEach(t=>t.stop());micN=Math.max(0,micN-1);setTimeout(audioMode,150);
+  r.onstop=async()=>{clearTimeout(tkT);tkRec=null;$("bTalk").classList.remove("on");st.getTracks().forEach(t=>t.stop());micN=Math.max(0,micN-1);setTimeout(audioMode,150);back();
     const b=new Blob(ch,{type:r.mimeType});
     if(b.size<500)return toast("Message trop court");
     if(b.size>150000)return toast("Message trop long"); // limite de taille d'un message temps réel Supabase
@@ -3435,7 +3450,10 @@ function convoySection(){
   return w;
 }
 $("cvOpen").onclick=()=>openHub("convoi");
-$("cvTalk").onclick=tkToggle;
+{const b=$("bTalk");
+  b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(x){}tkDown()};
+  b.onpointerup=b.onpointercancel=tkUp;b.oncontextmenu=e=>e.preventDefault();
+  b.onkeydown=e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat){e.preventDefault();tkDown()}};b.onkeyup=e=>{if(e.key===" "||e.key==="Enter")tkUp()}}
 setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt();cvTrack();cvBeacon();cvReqPoll()}ncPoll()},2000);
 new MutationObserver(()=>{if(CV)cvBarTxt()}).observe($("hub"),{attributes:true,attributeFilter:["class"]});
 // ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
@@ -3778,7 +3796,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797711094";
+const APP_VER="1797712588";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

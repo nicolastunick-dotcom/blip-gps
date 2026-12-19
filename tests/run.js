@@ -398,12 +398,20 @@ function along(c, d) {
 
   await test("Talkie : un membre parle, l'autre l'entend (la lecture passe par le lecteur audio)", async () => {
     const ctx = await newCtx();
+    // faux « mains libres » : tant qu'il écoute, il garde le micro, qui répond « occupé » au talkie (bug iPhone)
+    await ctx.addInitScript(() => {
+      window.webkitSpeechRecognition = class extends EventTarget { start() { window.__held = true; } stop() { window.__held = false; setTimeout(() => this.onend && this.onend(), 10); } abort() { window.__held = false; } };
+      window.SpeechRecognition = undefined;
+      const g = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = (c) => window.__held ? Promise.reject(new DOMException("occupé", "NotReadableError")) : g(c);
+    });
     const A = await open(ctx, { sb: true, user: "u1" });
     await resetDb(A);
     await createConvoy(A, "Talkie");
     await A.locator("#hub .cvcode").waitFor({ timeout: 4000 });
     const code = (await txt(A, "#hub .cvcode")).trim();
     const B = await open(ctx, { sb: true, user: "u2" });
+    check(!(await B.locator("#bTalk").isVisible()), "le talkie s'affiche hors convoi");
     await openConvoy(B);
     await B.fill('input[placeholder="Code du convoi"]', code);
     await B.click('#hub button:text-is("Rejoindre")');
@@ -412,14 +420,23 @@ function along(c, d) {
     await B.evaluate(() => { HTMLMediaElement.prototype.play = function () { window.__tk = (window.__tk || []).concat(this.src.slice(0, 16)); setTimeout(() => this.dispatchEvent(new Event("ended")), 10); return Promise.resolve(); }; });
     for (const p of [A, B]) if (await p.locator("#hub").isVisible()) await p.keyboard.press("Escape");
     await A.evaluate(() => document.getElementById("hub").classList.add("hide"));
-    await A.locator("#cvTalk").click();
-    check(await A.locator("#cvTalk.on").waitFor({ timeout: 3000 }).then(() => true, () => false), "le bouton ne montre pas l'enregistrement : " + await txt(A, "#toast"));
+    check(await A.locator("#bTalk").isVisible(), "le talkie ne s'affiche pas dans le convoi");
+    await menuClick(A, "#bWake");
+    await A.waitForFunction(() => window.__held === true, null, { timeout: 3000 });
+    await shot(A, "talkie");
+    // on reste appuyé pour parler, on relâche pour envoyer
+    const bx = await A.locator("#bTalk").boundingBox();
+    await A.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2);
+    await A.mouse.down();
+    check(await A.locator("#bTalk.on").waitFor({ timeout: 3000 }).then(() => true, () => false), "le bouton ne montre pas l'enregistrement : " + await txt(A, "#toast"));
     await A.waitForTimeout(1500);
-    await A.locator("#cvTalk").click();
+    check(await A.locator("#bTalk.on").count() === 1, "l'enregistrement s'arrête alors qu'on reste appuyé");
+    await A.mouse.up();
     await B.waitForFunction(() => (window.__tk || []).length > 0, null, { timeout: 5000 }).catch(() => {});
     const got = await B.evaluate(() => window.__tk || []);
     check(got.length === 1 && got[0].startsWith("data:audio/"), "B n'a rien entendu : " + JSON.stringify(got));
-    check(await A.locator("#cvTalk.on").count() === 0, "l'enregistrement ne s'arrête pas");
+    check(await A.locator("#bTalk.on").count() === 0, "l'enregistrement ne s'arrête pas");
+    check(await A.waitForFunction(() => window.__held === true, null, { timeout: 3000 }).then(() => true, () => false), "le mains libres de Lucia ne reprend pas après le talkie");
     noErrors(A, B);
     await ctx.close();
   });

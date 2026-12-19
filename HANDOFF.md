@@ -36,7 +36,7 @@
 - Bug TOTP corrigé : la clé en attente est gardée au rechargement (avant, chaque rechargement en créait une nouvelle).
 - Lucia : destinations lointaines (ex. Amsterdam). Lieu introuvable mais ville connue → centre-ville, et elle le dit. « Quartier rouge » n'existe pas sur la carte (c'est « de Wallen » / « red light district »).
 - Code rangé par 3 agents : sommaire du JS, CSS raccourci (693 → 508 lignes, rendu identique), tests en sections avec helpers, README réécrit. Skill `ponytail` installé.
-- **Talkie-walkie des convois** : bouton 🎙️ dans la barre du convoi. Message vocal de 15 s maximum envoyé sur le canal privé du convoi (réservé aux membres par les règles Supabase déjà en place), sans aucun stockage. La musique baisse pendant la lecture (mode audio « transient »). Pas encore testé sur un vrai iPhone.
+- **Talkie-walkie des convois** : bouton rond cyan en bas à gauche (en face du micro de Lucia), visible seulement dans un convoi. On reste appuyé pour parler, on relâche pour envoyer. Le mains libres de Lucia est mis en pause pendant ce temps (il gardait le micro → « micro refusé » à tort). Message vocal de 15 s maximum envoyé sur le canal privé du convoi (réservé aux membres par les règles Supabase déjà en place), sans aucun stockage. La musique baisse pendant la lecture (mode audio « transient »). Pas encore testé sur un vrai iPhone.
 - 32/32 tests.
 
 ## À faire / en attente
