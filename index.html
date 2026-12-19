@@ -900,6 +900,62 @@ body.sim #simTag{display:flex}
 <script src="vendor/maplibre-4.7.1/maplibre-gl.js"></script>
 <script>
 {
+// Sommaire (dans l'ordre du fichier) :
+//   1. Palettes
+//   2. Icônes
+//   3. Carte
+//   4. Outils
+//   5. Trafic en temps réel
+//   6. État
+//   7. GPS
+//   8. Flèche et caméra fluides
+//   9. Écran d'ouverture
+//  10. Destination & itinéraire
+//  11. Appui long sur un lieu
+//  12. Relais Overpass
+//  13. Calcul d'itinéraire
+//  14. Instructions
+//  15. Géométrie du trajet
+//  16. Limitations de vitesse
+//  17. Recalcul immédiat
+//  18. Navigation
+//  19. Recherche
+//  20. Lieux enregistrés
+//  21. Barre de recherche
+//  22. Commandes
+//  23. Enseignes et lieux par leur nom
+//  24. Micro et musique
+//  25. Lucia
+//  26. Copilote vocal ElevenLabs
+//  27. Mot de réveil
+//  28. Compte & base de données
+//  29. Hub
+//  30. Avatars
+//  31. Petite fiche avec boutons
+//  32. Mes signalements
+//  33. Communauté
+//  34. Détails du trajet
+//  35. Guidage pro
+//  36. Prix des carburants
+//  37. Parking à l'arrivée
+//  38. Partage du trajet en direct
+//  39. Premium
+//  40. Invitation par lien
+//  41. Lien ami
+//  42. Accueil
+//  43. Tuto en bulles
+//  44. « Partir en convoi » depuis la carte du trajet
+//  45. Convoi
+//  46. Sortie
+//  47. Carte de fin à partager
+//  48. Convoi public
+//  49. Convois publics autour de moi
+//  50. Planifier
+//  51. Amis, Messages, Convoi
+//  52. Paramètres
+//  53. Mise à jour automatique
+//  54. Boutons
+
 const $=id=>document.getElementById(id);
 
 // ---------- Palettes ----------
@@ -1388,6 +1444,7 @@ function onOri(e){let h=null;
 if("ondeviceorientationabsolute" in window)addEventListener("deviceorientationabsolute",onOri);else addEventListener("deviceorientation",onOri);
 if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){
   const askOri=()=>{DeviceOrientationEvent.requestPermission().catch(()=>{})};addEventListener("touchend",askOri,{once:true})}
+// ---------- Écran d'ouverture (splash) ----------
 // Écran d'ouverture : il part dès qu'on a ta position (ou au bout de 3,5 s)
 const spT0=Date.now();let spGone=false,gpsWarned=false;
 // Route du splash : dessinée à la main en perspective (marche aussi sur iPhone)
@@ -1459,6 +1516,7 @@ async function ohInfo(v){
   return out;
 }
 const OVP=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+// ---------- Relais Overpass ----------
 let ovpOk=0; // le dernier serveur qui a répondu passe en premier
 // Les serveurs Overpass gratuits saturent souvent : on lance le suivant si le premier traîne (2,5 s), le premier qui répond gagne.
 function overpass(q,ms=9000){
@@ -1575,6 +1633,7 @@ map.on("click",async e=>{
   setDest(ll,"");
 });
 
+// ---------- Calcul d'itinéraire ----------
 let wantMode="";
 function setDest(ll,name){
   if(name&&typeof pushHist==="function")pushHist(ll,name);if(typeof clearExplore==="function")clearExplore();resMode="";
@@ -1783,6 +1842,7 @@ function arrowSVG(deg){
 function bendWord(a){const x=Math.abs(a),side=a>0?"à droite":"à gauche";
   return x<45?"Courbe "+side:x<90?"Virage "+side:x<140?"Virage serré "+side:"Épingle "+side}
 let curSpeed=0,lastArrow="",lastPT=0,curLim=null,limT=0,limBusy=false,limZ=null;
+// ---------- Limitations de vitesse ----------
 // Limitations : on télécharge les routes autour (450 m) une seule fois, puis on cherche localement
 // la route la plus proche à chaque position. Overpass n'est rappelé qu'en sortant de la zone.
 function parseLim(ms){if(!ms)return null;const m=String(ms).match(/(\d+)\s*(mph)?/);if(m)return m[2]?Math.round(+m[1]*1.609):+m[1];
@@ -1809,7 +1869,6 @@ async function limFetch(){
     limLocal();
   }catch(e){}finally{limBusy=false}
 }
-const navBearing=()=>cfg.northUp?0:heading,navPitch=()=>cfg.view3d?50:0;
 function navZoom(){if(!cfg.autoZoom)return 17;const k=curSpeed*3.6;return k<30?17.5:k<60?16.8:k<90?16:15.3}
 function setArrow(deg){const k=Math.round(deg/5);if(k!==lastArrow){lastArrow=k;$("arw").innerHTML=arrowSVG(deg)}}
 $("arw").innerHTML=arrowSVG(0);
@@ -2155,6 +2214,7 @@ const CATS=[
   {w:["toilettes","wc"],q:'["amenity"="toilets"]',n:"toilettes"},
   {w:["salle de sport","fitness"],q:'["leisure"="fitness_centre"]',n:"salle de sport"}
 ];
+// ---------- Enseignes et lieux par leur nom ----------
 // Enseignes connues : le micro écorche les noms (« nauroto » pour Norauto) ; on retrouve la plus ressemblante.
 const BRANDS="Norauto,Feu Vert,Speedy,Midas,Point S,Euromaster,Vulco,Carglass,Dekra,Autosur,Securitest,Tchip,Franck Provost,Jean Louis David,Saint Algue,Dessange,Leclerc,Intermarché,Auchan,Lidl,Aldi,Super U,Hyper U,Carrefour,Carrefour Market,Carrefour Contact,Casino,Netto,Leader Price,Match,Cora,Monoprix,Franprix,Grand Frais,Picard,Biocoop,Action,Gifi,Noz,Stokomani,La Foir'Fouille,Centrakor,Decathlon,Intersport,Go Sport,Kiabi,Celio,Jules,Gemo,Chaussea,La Halle,Primark,Zara,H&M,McDonald's,Burger King,KFC,Quick,O'Tacos,Subway,Domino's,Pizza Hut,Buffalo Grill,Courtepaille,Flunch,Del Arte,Hippopotamus,Leroy Merlin,Castorama,Brico Dépôt,Bricomarché,Mr Bricolage,Weldom,Point P,Darty,Boulanger,Fnac,Cultura,Maisons du Monde,Ikea,Conforama,But,Jardiland,Truffaut,Gamm Vert,Maxi Zoo,Animalis,Total,TotalEnergies,Esso,BP,Avia,Shell,Crédit Agricole,Crédit Mutuel,Caisse d'Épargne,BNP Paribas,Société Générale,LCL,La Banque Postale,CIC,La Poste,Optic 2000,Afflelou,Krys,Atol,Basic Fit,Fitness Park,Orange,SFR,Bouygues Telecom,Free,Kiloutou,Ibis,Campanile,B&B Hotel,Formule 1".split(",");
 function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let r=Array.from({length:n+1},(_,j)=>j);
@@ -2298,6 +2358,7 @@ async function command(raw,onlyDest){
   return last;
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+// ---------- Micro et musique (iOS) ----------
 // Musique : on dit à iOS (API Audio Session de Safari 16.4+) quand le micro est ouvert, et dès
 // qu'il se ferme on repasse en son « passager » : la musique des autres applis peut reprendre,
 // et les annonces de Blip la baissent au lieu de la couper. Sans cette API, rien ne change.
@@ -2664,9 +2725,9 @@ async function setAlias(f,a){
   if(error){console.warn(error);return toast("Ça n'a pas marché, réessaie dans un instant")};aliases[f.id]=a;
 }
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+// ---------- Avatars ----------
 // Avatars Blip : 8 couleurs néon × 6 personnages = 48, dessinés en SVG.
 const AVP=[["#ff2bd6","#7b2cff"],["#22f2ff","#2b5bff"],["#ffb020","#ff3d6e"],["#3dff9a","#0fa3b1"],["#ff6a3d","#c21e56"],["#b28cff","#ff5ec8"],["#ffe14d","#ff8a00"],["#4dd2ff","#7a3dff"]];
-const AVK=["sourire","lunettes","casque","casquette","chat","robot"];
 function avSVG(key){const m=/^(\d+)$/.exec(key);let n=m?+m[1]:0;n=Math.max(0,Math.min(47,n));const [a,b]=AVP[n%8],s=n>>3,u="g"+n+"_"+(++avU);
  const sk=["#ffd9c2","#f1b892","#c98a5e","#8d5a3b","#ffe3d1","#a8693f"][(n*5)%6];
  let g='<svg viewBox="0 0 64 64" width="100%" height="100%"><defs><linearGradient id="b'+u+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>'
@@ -3134,6 +3195,7 @@ setTimeout(()=>{try{if(localStorage.getItem("blip-onb")||pendingJoin()||!$("join
 const onbDone=()=>{try{localStorage.setItem("blip-onb","1")}catch(e){}};
 $("onbGo").onclick=()=>{$("onb").classList.add("hide");onbDone();tourStart()};
 $("onbSkip").onclick=()=>{$("onb").classList.add("hide");onbDone();toast("Tu pourras revoir le tuto dans Paramètres")};
+// ---------- Tuto en bulles ----------
 // Tuto : une bulle par bouton, le reste de l'écran assombri
 const TOUR=[
   ["sbox","Où on va ?","Tape une adresse, une ville ou une enseigne. Essaie aussi « parking gratuit » ou « essence la moins chère »."],
@@ -3359,6 +3421,7 @@ function cvEnd(){const T=cvTrip;cvTrip=null;cvReqs=[];if(!T)return;
   $("endAgain").onclick=()=>{S.classList.add("hide");cvRelaunch()};
 }
 async function cvRelaunch(){const L=lastCv();if(!L)return;if(!user)return guestCreate(L.name);await cvCreate(L.name,L.dest)}
+// ---------- Carte de fin à partager ----------
 // Image 1080×1350 façon story : à poster sur Snap / Insta / TikTok
 async function cvShareCard(T,crew,min){
   const W=1080,H=1920,M=96,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
@@ -3624,6 +3687,7 @@ async function readMsgsForAgent(de){
   markRead(unread.map(m=>m.id));
   return (unread.length?unread.length+" non lu(s). ":"Pas de nouveau message, voici les derniers. ")+pick.map(m=>pseudoOf(m.sender)+" ("+ago(m.created_at)+(m.lng!=null&&pos?", point à "+fmtD(dist(pos,[m.lng,m.lat])):"")+(m.kind!=="text"?", "+KLAB[m.kind]:"")+") : « "+String(m.body).replace(/[«»]/g,"\"")+" »").join(" | ");
 }
+// ---------- Amis, Messages, Convoi (pages du menu) ----------
 // Trois espaces bien séparés : Amis (ta liste), Messages (tes conversations), Convoi (son propre bouton)
 let hubMode="amis";
 function openHub(mode){hubMode=mode;const h=$("hub");$("auth").classList.add("hide");$("set").classList.add("hide");h.classList.remove("hide");renderHub()}
