@@ -20,6 +20,7 @@ const PHOTON_FAR = JSON.stringify({ features: [{ geometry: { coordinates: [5.15,
 const GEOPF = JSON.stringify({ features: [{ geometry: { coordinates: [3.5486, 49.8892] }, properties: { name: "Macquigny", postcode: "02120", city: "Macquigny", label: "Macquigny" } }] });
 const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
 // Overpass : le Café de Paris (par son nom), et un autre café plus près (catégorie « café »)
+const OVP_PARK = JSON.stringify({ elements: [{ type: "node", lat: 49.9002, lon: 3.6280, tags: { amenity: "parking", fee: "no", capacity: "40", name: "Parking de la Place" } }, { type: "node", lat: 49.8970, lon: 3.6330, tags: { amenity: "parking", fee: "yes", name: "Parking du Château" } }] });
 const OVP_NAMED = JSON.stringify({ elements: [{ type: "node", lat: 49.9010, lon: 3.6335, tags: { name: "Café de Paris", amenity: "bar" } }, { type: "node", lat: 49.90, lon: 3.70, tags: { name: "Rue de Paris" } }] });
 const OVP_CAFE = JSON.stringify({ elements: [{ type: "node", lat: 49.8990, lon: 3.6300, tags: { name: "Le Balto", amenity: "cafe" } }] });
 // « Carrefour » : une rue (à ignorer), le Carrefour Market, et sa station essence
@@ -65,7 +66,7 @@ async function open(ctx, opts = {}) {
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
-    if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /"place"~/.test(q) ? OVP_PLACES : /hairdresser/.test(q) ? OVP_COIFF : /"name"~"n\[/.test(q) ? OVP_NORAUTO : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
+    if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /amenity"="parking/.test(q) ? OVP_PARK : /"place"~/.test(q) ? OVP_PLACES : /hairdresser/.test(q) ? OVP_COIFF : /"name"~"n\[/.test(q) ? OVP_NORAUTO : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
     return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
   });
@@ -346,6 +347,21 @@ function along(c, d) {
     check(/Convoi/.test(await txt(p, "#hubTitle")) && (await p.locator("#hub button:text-is('Créer')").count()) > 0, "le bouton Convoi n'ouvre pas le convoi");
     check(!(await p.locator("#hubTabs").isVisible()), "les onglets Amis/Messages s'affichent dans le convoi");
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/convoi.png" });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Recherche : raccourcis, parkings gratuits/payants, historique des trajets", async () => {
+    const ctx = await newCtx();
+    await ctx.addInitScript(() => localStorage.setItem("blip-hist", JSON.stringify([{ ll: [3.5486, 49.8892], name: "Macquigny", t: Date.now() - 3600e3 }])));
+    const p = await open(ctx, { ovp: true });
+    await p.click("#q"); await p.waitForTimeout(400);
+    check(await p.locator(".qk button").count() >= 5, "pas de raccourcis sous la barre de recherche");
+    check(/Macquigny/.test(await txt(p, "#res")), "l'historique des trajets n'apparaît pas");
+    await p.click(".qk button:has-text('Parking')"); await p.waitForTimeout(1500);
+    const t = await txt(p, "#res");
+    check(/Gratuit/.test(t) && /Payant/.test(t), "parkings sans gratuit/payant : " + t.slice(0, 120));
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/parkings.png" });
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
   });
