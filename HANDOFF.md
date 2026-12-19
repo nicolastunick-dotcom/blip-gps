@@ -32,6 +32,7 @@
 - Splash refait pour iPhone : route en canvas (l'ancienne 3D CSS était invisible sur Safari iOS).
 - Bug de la bande rose en haut à la sortie du splash : le splash prenait la classe `.go` du bouton « Go » de l'app. Renommée en `spx`.
 - 26/26 tests OK. Commit `50f7bd9`.
+- Création de ce fichier HANDOFF.md + règle dans le skill Blip (lire au début, mettre à jour à la fin).
 
 ## À faire / en attente
 - Nicolas doit tester le nouveau splash sur iPhone.
