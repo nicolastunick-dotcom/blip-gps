@@ -352,6 +352,26 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Photo de profil : avatar Blip choisi, visible dans Amis", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u8" });
+    await openHub(p);
+    if (await p.locator("#hub input[maxlength='20']").count()) { await p.fill("#hub input[maxlength='20']", "pilote8"); await p.press("#hub input[maxlength='20']", "Enter"); await p.waitForTimeout(600); }
+    await p.click("#hubClose"); await p.waitForTimeout(200);
+    await p.click("#bMenu").catch(() => {}); await p.waitForTimeout(250); await p.click("#bAcc"); await p.waitForTimeout(300);
+    check(await p.locator("#avMe").isVisible(), "pas de photo de profil dans le compte");
+    await p.click("#avMe"); await p.waitForTimeout(300);
+    check(await p.locator("#avGrid button").count() >= 40, "pas assez d'avatars Blip");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/avatars.png" });
+    await p.click("#avGrid button[data-k='g:21']"); await p.waitForTimeout(600);
+    check(await p.locator("#avCur svg").count() === 1, "l'avatar choisi ne s'affiche pas");
+    await p.click("#avX"); await p.click("#aX").catch(() => {});
+    await openHub(p);
+    check(await p.locator("#hubBody .mecard .av svg").count() === 1, "l'avatar n'apparaît pas dans Amis");
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/avatar-amis.png" });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
   await test("Éviter les péages : vrai trajet sans péage proposé et choisi d'office", async () => {
     const ctx = await newCtx();
     const p = await open(ctx, { cfg: { avoidToll: true } });

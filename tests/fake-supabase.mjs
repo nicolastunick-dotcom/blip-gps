@@ -13,7 +13,7 @@ class Query {
   constructor(t) { this.t = t; this.f = []; this.one = false; this.row = null; }
   select() { return this; } order() { return this; } limit() { return this; } neq() { return this; }
   ilike() { return this; } gte() { return this; } lte() { return this; }
-  update() { return this; } delete() { return this; } upsert() { return this; }
+  update(o) { this.upd = o; return this; } delete() { return this; } upsert() { return this; }
   eq(k, v) { this.f.push((r) => r[k] === v); return this; }
   in(k, v) { this.f.push((r) => v.includes(r[k])); return this; }
   maybeSingle() { this.one = true; return this; } single() { this.one = true; return this; }
@@ -22,6 +22,7 @@ class Query {
     if (this.row) return res({ data: this.row, error: null });
     const d = db();
     let rows = (d[this.t] || []).filter((r) => this.f.every((f) => f(r)));
+    if (this.upd) { rows.forEach((r) => Object.assign(r, this.upd)); save(d); }
     if (this.t === "convoys" || this.t === "convoy_members") { // même règle que la RLS : membres seulement
       const mine = U ? d.convoy_members.filter((m) => m.user_id === U.id).map((m) => m.convoy_id) : [];
       rows = rows.filter((r) => mine.includes(r.convoy_id || r.id));

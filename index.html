@@ -228,6 +228,11 @@ body.nav #side button+button{border-top:none;border-bottom:1px solid var(--line)
 
 #toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
 body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
+.av.pic,.cva.pic,.tmk i.pic,.avb.pic{padding:0;overflow:hidden;background:none!important;color:transparent}.av img,.cva img,.tmk i img,.avb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}.av svg,.cva svg,.tmk i svg,.avb svg{border-radius:50%}
+#avSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:28px;padding:16px;z-index:40;max-height:78vh;overflow:auto;background:var(--sf);border:1px solid rgba(255,255,255,.075);box-shadow:0 30px 60px -20px rgba(0,0,0,.75)}
+.avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:12px 0}.avgrid button{aspect-ratio:1;border-radius:50%;padding:0;border:3px solid transparent;background:none;overflow:hidden;cursor:pointer}.avgrid button.on{border-color:#fff;box-shadow:0 0 14px var(--acc)}
+.avtop{display:flex;align-items:center;gap:14px}.avb{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 26px var(--fd);color:#fff;background:color-mix(in srgb,var(--acc) 26%,#2a2140)}
+.avacts{display:flex;gap:8px;flex-wrap:wrap}.avme{display:flex;align-items:center;gap:12px;margin:12px 0 4px;cursor:pointer}.avme .avb{width:48px;height:48px;font-size:20px}
 .me{width:58px;height:58px}.me svg{width:100%;height:100%;display:block}.me.back{width:96px;height:96px}
 .wp{width:28px;height:28px;border-radius:50%;background:var(--acc);border:4px solid #fff;box-shadow:0 0 0 3px #0007,0 0 22px var(--acc)}
 .maplibregl-ctrl-attrib{font-size:10px}
@@ -605,7 +610,7 @@ button.sr{transition:background .15s}button.sr:active{background-color:var(--sf3
 #cvBar button{height:32px;border-radius:10px;font-weight:700}
 #cvBar button.x{background:var(--sf3);border:0}
 #res:not(.hide)~#cvBar{display:none!important}
-.mk.police i{background:#8b5cf6;color:#8b5cf6;animation:none}
+.mk.police i{background:linear-gradient(135deg,#2f5fd0,#1b3a8f);color:#fff;animation:none;padding:4px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 14px #2f5fd0}
 .cvbtns .hbtn.wide{flex-basis:100%}.cvbtns .hbtn{height:auto;min-height:42px;padding:9px 12px;line-height:1.25}
 .hin input::placeholder{text-transform:none}
 #auth .shd h3{text-transform:none;margin:0}
@@ -711,6 +716,13 @@ body.sim #simTag{display:flex}
   <div id="pickList"></div>
   <button class="go h" id="pickGo" style="width:100%;margin-top:10px;height:48px;font-size:18px">Partager</button>
 </div>
+<div id="avSheet" class="ui hide" role="dialog" aria-label="Photo de profil">
+  <div class="rs-h"><b class="h">Photo de profil</b><button id="avX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div class="avtop"><div class="avb" id="avCur"></div><div class="avacts"><button class="hbtn p" id="avUp" type="button">Importer une photo</button><button class="hbtn quiet" id="avDel" type="button">Retirer</button></div></div>
+  <input type="file" id="avFile" accept="image/*" hidden>
+  <p class="hint" style="margin:12px 0 0">Ou choisis un avatar Blip :</p>
+  <div class="avgrid" id="avGrid"></div>
+</div>
 <div id="planSheet" class="ui glass hide">
   <div class="rs-h"><b class="h">Planifier</b><button id="planX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="seg" id="planMode"><button data-m="depart" class="on">Partir à</button><button data-m="arrive">Arriver à</button></div>
@@ -733,6 +745,7 @@ body.sim #simTag{display:flex}
     <div class="row"><button class="pri" id="aLogin" type="submit">Se connecter</button><button class="sec2" id="aSign" type="button">Créer un compte</button></div>
   </div>
   <div id="apseudo" class="hide">
+    <div class="avme hide" id="avMe"><div class="avb" id="avAcc"></div><div><b>Photo de profil</b><br><small style="opacity:.7">Touche pour la changer</small></div></div>
     <p id="aplab" style="margin:10px 0 6px">Ton pseudo (tes potes t'ajoutent avec) :</p>
     <div class="row" style="margin:0 0 8px"><input id="apin" placeholder="ex : nico02" maxlength="20" autocomplete="off" style="margin:0;flex:1"><button class="pri" id="apok" type="button" style="flex:none;width:70px">OK</button></div>
   </div>
@@ -2495,15 +2508,18 @@ sbInit();
 let me=null,friends=[],msgs=[],chan=null,thread=null,kind="text",msgMk={},aliases={};
 hubMe=()=>me;
 const KLAB={text:"",police:"Prudence",danger:"Danger",info:"Info"},KIC={text:"✉",police:"!",danger:"!",info:"i"};
+// Prudence : nom neutre, mais l'icône parle d'elle-même (casquette de police)
+const POLSVG='<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M3.2 9.6C3.2 6.9 7.4 4.6 12 4.6s8.8 2.3 8.8 5l-1.6 3.2H4.8Z" fill="#fff"/><path d="M4.6 12.4h14.8l-.9 2.6c-1.9.8-4 1.2-6.5 1.2s-4.6-.4-6.5-1.2Z" fill="#fff" opacity=".85"/><path d="M12 6.7l1.9 1v2c0 1.1-.8 1.9-1.9 2.4-1.1-.5-1.9-1.3-1.9-2.4v-2Z" fill="#ffd23d"/><path d="M5.6 17.5c1.9.7 4 1 6.4 1s4.5-.3 6.4-1" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+const mkIc=(k,i)=>{if(k==="police"){i.innerHTML=POLSVG;i.classList.add("pol")}return i};
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<1?"à l'instant":m<60?"il y a "+m+" min":m<1440?"il y a "+Math.round(m/60)+" h":"il y a "+Math.round(m/1440)+" j"};
 const nameOf=f=>f?(aliases[f.id]||f.pseudo):"Quelqu'un";
 const pseudoOf=id=>id===user?.id?(me?.pseudo||"Moi"):nameOf(friends.find(f=>f.id===id));
 async function savePseudo(p){
   p=String(p||"").trim();if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p)){toast("Pseudo : 3 à 20 caractères, lettres, chiffres, . - _");return false}
   const q=me?sb.from("profiles").update({pseudo:p}).eq("id",user.id):sb.from("profiles").insert({id:user.id,pseudo:p});
-  const {data,error}=await q.select("id,pseudo").single();
+  const {data,error}=await q.select("id,pseudo,avatar").single();
   if(error){toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Pseudo pas enregistré, réessaie dans un instant");return false}
-  me=data;toast("Pseudo enregistré : "+me.pseudo);authView();return true;
+  me=data;toast("Pseudo enregistré : "+me.pseudo);authView();avAccView();return true;
 }
 async function setAlias(f,a){
   a=String(a||"").trim().slice(0,30);
@@ -2512,8 +2528,63 @@ async function setAlias(f,a){
   if(error){console.warn(error);return toast("Ça n'a pas marché, réessaie dans un instant")};aliases[f.id]=a;
 }
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+// Avatars Blip : 8 couleurs néon × 6 personnages = 48, dessinés en SVG.
+const AVP=[["#ff2bd6","#7b2cff"],["#22f2ff","#2b5bff"],["#ffb020","#ff3d6e"],["#3dff9a","#0fa3b1"],["#ff6a3d","#c21e56"],["#b28cff","#ff5ec8"],["#ffe14d","#ff8a00"],["#4dd2ff","#7a3dff"]];
+const AVK=["sourire","lunettes","casque","casquette","chat","robot"];
+function avSVG(key){const m=/^(\d+)$/.exec(key);let n=m?+m[1]:0;n=Math.max(0,Math.min(47,n));const [a,b]=AVP[n%8],s=n>>3,u="g"+n+"_"+(++avU);
+ const sk=["#ffd9c2","#f1b892","#c98a5e","#8d5a3b","#ffe3d1","#a8693f"][(n*5)%6];
+ let g='<svg viewBox="0 0 64 64" width="100%" height="100%"><defs><linearGradient id="b'+u+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></linearGradient>'
+  +'<radialGradient id="h'+u+'" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'
+  +'<rect width="64" height="64" fill="url(#b'+u+')"/><circle cx="50" cy="12" r="16" fill="#fff" opacity=".12"/>';
+ const eyes='<ellipse cx="25" cy="33" rx="3" ry="3.6" fill="#1a1033"/><ellipse cx="39" cy="33" rx="3" ry="3.6" fill="#1a1033"/><circle cx="26" cy="32" r="1" fill="#fff"/><circle cx="40" cy="32" r="1" fill="#fff"/>';
+ const smile='<path d="M26 42q6 5 12 0" stroke="#1a1033" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+ const head='<path d="M12 64c0-11 9-18 20-18s20 7 20 18Z" fill="#1a1033" opacity=".55"/><circle cx="32" cy="35" r="15" fill="'+sk+'"/><circle cx="32" cy="35" r="15" fill="url(#h'+u+')"/>';
+ if(s===0)g+=head+eyes+smile+'<path d="M17 30q2-13 15-13t15 13q-5-6-15-6t-15 6Z" fill="#2a1a10"/>';
+ if(s===1)g+=head+'<path d="M17 31h30v2l-2 6q-1 2-4 2h-4q-3 0-4-3l-1-2-1 2q-1 3-4 3h-4q-3 0-4-2l-2-6Z" fill="#0d0a1c"/><path d="M20 33h8M36 33h8" stroke="'+a+'" stroke-width="1.6" opacity=".9"/>'+smile+'<path d="M18 26q3-9 14-9t14 9" stroke="#2a1a10" stroke-width="5" fill="none"/>';
+ if(s===2)g+='<path d="M12 64c0-11 9-18 20-18s20 7 20 18Z" fill="#1a1033" opacity=".55"/><path d="M14 37q0-20 18-20t18 20v6q0 6-6 6H20q-6 0-6-6Z" fill="#14121e"/><path d="M15 33q1-13 17-14 16 1 17 14Z" fill="'+a+'"/><path d="M19 33h26q2 0 2 2v5q0 3-3 3H20q-3 0-3-3v-5q0-2 2-2Z" fill="#0a0d16"/><path d="M21 35h12l-3 6h-9Z" fill="#fff" opacity=".2"/><path d="M32 19v6" stroke="#fff" stroke-width="2" opacity=".6"/>';
+ if(s===3)g+=head+eyes+smile+'<path d="M16 29q1-13 16-13t16 13Z" fill="'+b+'"/><path d="M16 29h38q2 0 1 2-1 1-3 1H16Z" fill="'+a+'"/><circle cx="32" cy="16.5" r="1.6" fill="#fff"/>';
+ if(s===4)g+='<path d="M12 64c0-11 9-18 20-18s20 7 20 18Z" fill="#1a1033" opacity=".55"/><path d="M17 26 15 12l11 8ZM47 26l2-14-11 8Z" fill="#f5f1ff"/><path d="M18 23l-1-7 5 4ZM46 23l1-7-5 4Z" fill="'+a+'"/><circle cx="32" cy="35" r="15" fill="#f5f1ff"/><circle cx="32" cy="35" r="15" fill="url(#h'+u+')"/>'
+  +'<ellipse cx="25" cy="33" rx="3" ry="4" fill="'+b+'"/><ellipse cx="39" cy="33" rx="3" ry="4" fill="'+b+'"/><path d="M25 31v4M39 31v4" stroke="#1a1033" stroke-width="1.4"/><path d="M30 39h4l-2 2Z" fill="#ff7aa8"/><path d="M32 41q-2 3-5 2M32 41q2 3 5 2" stroke="#1a1033" stroke-width="1.4" fill="none"/><path d="M14 38h8M14 41l8-1M50 38h-8M50 41l-8-1" stroke="#1a1033" stroke-width="1" opacity=".6"/>';
+ if(s===5)g+='<path d="M12 64c0-11 9-18 20-18s20 7 20 18Z" fill="#1a1033" opacity=".55"/><path d="M32 13v6" stroke="#d6dbe6" stroke-width="2"/><circle cx="32" cy="12" r="3" fill="'+a+'"/><rect x="16" y="19" width="32" height="30" rx="9" fill="#d6dbe6"/><rect x="16" y="19" width="32" height="30" rx="9" fill="url(#h'+u+')"/><rect x="20" y="25" width="24" height="12" rx="6" fill="#0d0a1c"/><circle cx="27" cy="31" r="3" fill="'+a+'"/><circle cx="37" cy="31" r="3" fill="'+a+'"/><path d="M25 42h14" stroke="#556" stroke-width="2.4" stroke-linecap="round"/><rect x="13" y="28" width="3" height="10" rx="1.5" fill="'+b+'"/><rect x="48" y="28" width="3" height="10" rx="1.5" fill="'+b+'"/>';
+ return g+'</svg>'}
+let avU=0;
+
+let cvAvs={};
+const AVOK=/^(g:\d{1,2}|data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+)$/;
+function avFill(node,v,letter){node.innerHTML="";node.classList.remove("pic");
+  if(typeof v==="string"&&AVOK.test(v)&&v.length<=40000){node.classList.add("pic");
+    if(v.startsWith("g:"))node.innerHTML=avSVG(v.slice(2));else{const im=new Image();im.alt="";im.src=v;node.append(im)}}
+  else node.textContent=String(letter||"?").slice(0,1).toUpperCase();
+  return node}
+const avOf=id=>id===user?.id?me?.avatar:(friends.find(f=>f.id===id)?.avatar||cvAvs[id]);
+function avAccView(){const a=$("avAcc");if(a)avFill(a,me?.avatar,me?.pseudo||"?");$("avMe")?.classList.toggle("hide",!me||!!user?.is_anonymous)}
+async function saveAvatar(v){
+  if(!me){toast("Choisis d'abord ton pseudo");return false}
+  const {data,error}=await sb.from("profiles").update({avatar:v}).eq("id",user.id).select("id,pseudo,avatar").single();
+  if(error){console.warn(error);toast("Photo pas enregistrée, réessaie dans un instant");return false}
+  me=data;toast(v?"Photo de profil enregistrée":"Photo retirée");avAccView();avSheetView();
+  if(!$("hub").classList.contains("hide")&&!thread)renderHub();if(CV){cvAvs[user.id]=v;cvDraw()}
+  return true}
+function avSheetView(){avFill($("avCur"),me?.avatar,me?.pseudo);$("avDel").classList.toggle("hide",!me?.avatar);
+  const G=$("avGrid");if(!G.childElementCount)for(let i=0;i<48;i++){const b=el("button");b.type="button";b.dataset.k="g:"+i;b.setAttribute("aria-label","Avatar "+(i+1));b.innerHTML=avSVG(String(i));b.onclick=()=>saveAvatar(b.dataset.k);G.append(b)}
+  G.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.k===me?.avatar))}
+function avOpen(){if(!user||user.is_anonymous){toast("Crée un compte pour avoir une photo de profil");return}if(!me){toast("Choisis d'abord ton pseudo");return}avSheetView();$("avSheet").classList.remove("hide")}
+// Photo importée : recadrée en carré et réduite à 160 px pour rester légère
+async function avFromFile(f){
+  if(!f||!/^image\//.test(f.type))return toast("Choisis une image");
+  try{const url=URL.createObjectURL(f),im=new Image();im.src=url;await im.decode();URL.revokeObjectURL(url);
+    const s=Math.min(im.naturalWidth,im.naturalHeight),c=document.createElement("canvas");c.width=c.height=160;
+    c.getContext("2d").drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,160,160);
+    let d=c.toDataURL("image/webp",.8);if(!/^data:image\/webp/.test(d))d=c.toDataURL("image/jpeg",.8);
+    for(let q=.7;d.length>38000&&q>.3;q-=.15)d=c.toDataURL("image/jpeg",q);
+    if(d.length>38000)return toast("Image trop lourde");await saveAvatar(d)}catch(e){console.warn(e);toast("Impossible de lire cette image")}}
+$("avX").onclick=()=>$("avSheet").classList.add("hide");
+$("avUp").onclick=()=>$("avFile").click();
+$("avFile").onchange=e=>{avFromFile(e.target.files[0]);e.target.value=""};
+$("avDel").onclick=()=>saveAvatar(null);
+$("avMe").onclick=avOpen;
 async function hubStart(){
-  const {data}=await sb.from("profiles").select("id,pseudo").eq("id",user.id).maybeSingle();me=data;
+  const {data}=await sb.from("profiles").select("id,pseudo,avatar").eq("id",user.id).maybeSingle();me=data;avAccView();
   if(!me&&guestPseudo){const g=guestPseudo;guestPseudo="";if(!await savePseudo(g))await savePseudo((g.slice(0,16)+Math.floor(Math.random()*900+100)))}
   authView();
   await loadFriends();await loadMsgs();
@@ -2528,9 +2599,9 @@ function hubStop(){if(chan){sb.removeChannel(chan);chan=null}}
 async function loadFriends(){
   const {data,error}=await sb.from("friendships").select("id,requester,addressee,status");if(error)return;
   const ids=data.map(f=>f.requester===user.id?f.addressee:f.requester);
-  const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo").in("id",ids):{data:[]};
+  const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo,avatar").in("id",ids):{data:[]};
   const {data:cn}=await sb.from("contact_names").select("friend,alias");aliases={};(cn||[]).forEach(c=>aliases[c.friend]=c.alias);
-  friends=data.map(f=>{const id=f.requester===user.id?f.addressee:f.requester;return{fid:f.id,id,status:f.status,incoming:f.addressee===user.id,pseudo:(ps||[]).find(p=>p.id===id)?.pseudo||"?"}});
+  friends=data.map(f=>{const id=f.requester===user.id?f.addressee:f.requester;return{fid:f.id,id,status:f.status,incoming:f.addressee===user.id,pseudo:(ps||[]).find(p=>p.id===id)?.pseudo||"?",avatar:(ps||[]).find(p=>p.id===id)?.avatar||null}});
 }
 async function loadMsgs(){
   const {data}=await sb.from("messages").select("*").order("created_at",{ascending:false}).limit(150);
@@ -2551,7 +2622,7 @@ let repMk=[];
 function saveRep(){myRep=myRep.filter(r=>r.t>Date.now()-3*3600e3);try{localStorage.setItem("blip-rep",JSON.stringify(myRep))}catch(e){}}
 function drawRep(){
   repMk.forEach(m=>m.remove());repMk=[];saveRep();
-  myRep.forEach(r=>{const e=el("div","mk "+r.k),i=el("i",null,KIC[r.k]),b=el("b",null,(KLAB[r.k]||"Point")+" · moi · "+ago(new Date(r.t).toISOString()));e.append(i,b);
+  myRep.forEach(r=>{const e=el("div","mk "+r.k),i=mkIc(r.k,el("i",null,KIC[r.k])),b=el("b",null,(KLAB[r.k]||"Point")+" · moi · "+ago(new Date(r.t).toISOString()));e.append(i,b);
     e.setAttribute("aria-label",(KLAB[r.k]||"Point")+" signalé par moi");
     e.onclick=ev=>{ev.stopPropagation();miniPop(r.ll,(KLAB[r.k]||"Point")+" · moi","Signalé "+ago(new Date(r.t).toISOString()),[["Retirer",()=>{myRep=myRep.filter(x=>x!==r);drawRep();toast("Signalement retiré")},"go"]])};
     repMk.push(new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat(r.ll).addTo(map))});
@@ -2660,7 +2731,7 @@ async function pubReport(kind,ll){
 function openRep(){
   const g=$("repGrid");g.innerHTML="";
   for(const k in RK){const b=el("button","rk");b.append(rkIcon(k),el("span",null,RK[k][0]));b.onclick=async()=>{closeRep();const t=await pubReport(k);toast(t)};g.append(b)}
-  const p=el("button","rk"),pi=el("i");pi.style.background="#8b5cf6";pi.innerHTML='<svg viewBox="0 0 24 24"><path fill="#fff" fill-rule="evenodd" d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6zm0 2.1a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4z"/></svg>';
+  const p=el("button","rk"),pi=el("i");pi.style.background="linear-gradient(135deg,#2f5fd0,#1b3a8f)";pi.innerHTML=POLSVG;
   const pl=el("span",null,"Prudence");pl.append(el("small",null,"amis seulement"));p.append(pi,pl);p.onclick=async()=>{closeRep();toast(await report("police","Prudence ici",user?"tous":""))};g.append(p);
   $("repSheet").classList.remove("hide");
 }
@@ -2929,8 +3000,8 @@ async function cvOpen(id,quiet){
 async function cvRoster(){
   if(!CV)return;const {data:m}=await sb.from("convoy_members").select("user_id").eq("convoy_id",CV.id);
   const ids=(m||[]).map(x=>x.user_id);CV.members=ids;
-  const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo").in("id",ids):{data:[]};
-  cvNames={};(ps||[]).forEach(p=>{const f=friends.find(x=>x.id===p.id);cvNames[p.id]=f?nameOf(f):p.pseudo});
+  const {data:ps}=ids.length?await sb.from("profiles").select("id,pseudo,avatar").in("id",ids):{data:[]};
+  cvNames={};cvAvs={};(ps||[]).forEach(p=>{cvAvs[p.id]=p.avatar;const f=friends.find(x=>x.id===p.id);cvNames[p.id]=f?nameOf(f):p.pseudo});
   ids.forEach(i=>{if(!cvNames[i])cvNames[i]="Pilote"});
   for(const u in cvPos)if(!ids.includes(u)){delete cvPos[u]}
   cvDraw();
@@ -2981,7 +3052,7 @@ function cvDraw(){
       m=cvMk[u]=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat(p.ll).addTo(map)}
     const e=m.getElement(),lost=Date.now()-p.t>45000;
     e.classList.toggle("lead",u===lead);e.classList.toggle("lost",lost);
-    e.querySelector("i").textContent=u===lead?"★":cvName(u).slice(0,1).toUpperCase();
+    const ie=e.querySelector("i"),av=avOf(u),ak=(av||"")+"|"+(u===lead)+"|"+cvName(u);if(ie.dataset.av!==ak){ie.dataset.av=ak;if(av)avFill(ie,av);else{ie.classList.remove("pic");ie.textContent=u===lead?"★":cvName(u).slice(0,1).toUpperCase()}}
     e.querySelector("b").textContent=cvName(u)+(lost?" · signal perdu":"");
     m.setLngLat(p.ll);
   }
@@ -3044,7 +3115,7 @@ function convoySection(){
   const code=el("div","cvcode",CV.code);w.append(code,el("p","hint c","Code à partager à tes potes"));
   for(const u of CV.members||[]){const r=el("div","cvrow"),p=cvPos[u];
     const nm=el("b",null,cvName(u));if(u===CV.leader)nm.append(el("em",null,"guide"));
-    r.append(el("i","cva",(cvName(u)||"?").slice(0,1).toUpperCase()),nm,
+    r.append(avFill(el("i","cva"),avOf(u),cvName(u)),nm,
       el("small",null,cvStat(u)));r.lastChild.dataset.cvu=u;w.append(r)}
   const cap=el("small","cvcap",(CV.members||[]).length+" / "+CV.max_members+" voitures"+(CV.max_members<20?" · Premium : jusqu'à 20 ›":""));
   if(CV.max_members<20){cap.style.cursor="pointer";cap.onclick=()=>openPay("Ton convoi est limité à 3 voitures. En Premium, emmène jusqu'à 20 voitures.")}w.append(cap);
@@ -3119,7 +3190,7 @@ function drawMsgMarkers(){
   const lim=Date.now()-3*3600e3;
   if(!cfg.friendPins)return;
   msgs.filter(m=>m.lng!=null&&new Date(m.created_at)>lim&&m.sender!==user?.id&&!hiddenMsgs.has(m.id)).forEach(m=>{
-    const e=el("div","mk "+m.kind),i=el("i",null,KIC[m.kind]),b=el("b",null,pseudoOf(m.sender)+" · "+ago(m.created_at));e.append(i,b);
+    const e=el("div","mk "+m.kind),i=mkIc(m.kind,el("i",null,KIC[m.kind])),b=el("b",null,pseudoOf(m.sender)+" · "+ago(m.created_at));e.append(i,b);
     e.setAttribute("aria-label",(KLAB[m.kind]||"Message")+" de "+pseudoOf(m.sender));
     e.onclick=ev=>{ev.stopPropagation();const who=pseudoOf(m.sender),f=friends.find(x=>x.id===m.sender),ll=[m.lng,m.lat];
       const acts=[];
@@ -3187,7 +3258,7 @@ function renderHub(){
     return;
   }
   if(hubMode==="msg"&&!user.is_anonymous)return renderMsgs(B);
-  const head=el("div","hrow mecard"),hav=el("div","av",me.pseudo[0].toUpperCase()),htx=el("div","tx"),pts=el("span",null,user.is_anonymous?"Invité":"…");
+  const head=el("div","hrow mecard"),hav=avFill(el("div","av"),me.avatar,me.pseudo),htx=el("div","tx"),pts=el("span",null,user.is_anonymous?"Invité":"…");
   htx.append(el("b",null,me.pseudo),pts);head.append(hav,htx);B.append(head);
   if(!user.is_anonymous)sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data&&data.points?data.points+" point"+(data.points>1?"s":"")+" · "+data.reports+" signalement"+(data.reports>1?"s":""):"Signale un incident pour gagner tes premiers points"});
   if(user.is_anonymous){B.append(el("p","hsec","Mode invité"),el("p",null,"Amis, messages et signalements demandent un compte gratuit (bouton profil). Le convoi, lui, marche en invité : bouton Convoi du menu."));return}
@@ -3200,7 +3271,7 @@ function renderHub(){
     if(error)return toast(/duplicate|unique/i.test(error.message)?"Déjà ami ou demande déjà envoyée":"Demande pas envoyée, réessaie dans un instant");
     toast("Demande envoyée à "+pr.pseudo);i.value="";await loadFriends();renderHub()};
   const inc=friends.filter(x=>x.status==="pending"&&x.incoming),out=friends.filter(x=>x.status==="pending"&&!x.incoming),acc=friends.filter(x=>x.status==="accepted");
-  if(inc.length){B.append(el("div","hsec","Demandes reçues"));inc.forEach(x=>{const r=el("div","hrow"),a=el("div","av",x.pseudo[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,x.pseudo),el("span",null,"veut t'ajouter"));
+  if(inc.length){B.append(el("div","hsec","Demandes reçues"));inc.forEach(x=>{const r=el("div","hrow"),a=avFill(el("div","av"),x.avatar,x.pseudo),t=el("div","tx");t.append(el("b",null,x.pseudo),el("span",null,"veut t'ajouter"));
     const ok=el("button","hbtn p","Accepter"),no=el("button","hbtn","Refuser");
     ok.onclick=async()=>{const {error}=await sb.from("friendships").update({status:"accepted"}).eq("id",x.fid);if(error)return toast(frErr(error));await loadFriends();renderHub()};
     no.onclick=async()=>{await sb.from("friendships").delete().eq("id",x.fid);await loadFriends();renderHub()};
@@ -3208,7 +3279,7 @@ function renderHub(){
   B.append(el("div","hsec","Mes amis"));
   if(!acc.length)B.append(el("p",null,"Pas encore d'amis. Ajoute un pote avec son pseudo : il doit avoir créé son compte Blip."));
   acc.forEach(x=>{const last=msgs.find(m=>m.sender===x.id||m.recipient===x.id),un=msgs.filter(m=>m.sender===x.id&&m.recipient===user.id&&!m.read_at).length;
-    const r=el("button","hrow"),a=el("div","av",nameOf(x)[0].toUpperCase()),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,un?un+" nouveau"+(un>1?"x":"")+" message"+(un>1?"s":""):"Touche pour écrire"));
+    const r=el("button","hrow"),a=avFill(el("div","av"),x.avatar,nameOf(x)),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,un?un+" nouveau"+(un>1?"x":"")+" message"+(un>1?"s":""):"Touche pour écrire"));
     r.append(a,t);if(un)r.append(el("div","dot"));r.onclick=()=>openThread(x.id);B.append(r)});
   if(out.length){B.append(el("div","hsec","En attente"));out.forEach(x=>B.append(el("p",null,x.pseudo+" n'a pas encore accepté")))}
 }
@@ -3384,7 +3455,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797688842";
+const APP_VER="1797689772";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
