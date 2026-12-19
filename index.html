@@ -680,33 +680,23 @@ body.sim #simTag{display:flex}
 #splash .palm{position:absolute;bottom:0;transform-origin:50% 100%}
 #splash .pl{left:calc(50% - 60px);width:40px;height:68px;animation:spPalmL .8s cubic-bezier(.6,0,.3,1) .8s forwards}
 #splash .pr{left:calc(50% + 26px);width:32px;height:48px;animation:spPalmR .8s cubic-bezier(.6,0,.3,1) .8s forwards}
-#splash .gnd{position:absolute;left:0;right:0;top:var(--hz);bottom:0;background:#1a0f30;border-top:2px solid #22f2ff;box-shadow:0 -2px 18px #22f2ff;perspective:240px;perspective-origin:50% 0;overflow:hidden}
-#splash .road{position:absolute;left:50%;top:0;width:200px;height:2400px;margin-left:-100px;transform-origin:50% 0;transform:rotateX(80deg) scaleX(0);
-  background:linear-gradient(90deg,#ff3fb4 0 4px,#2a1a47 4px calc(100% - 4px),#ff3fb4 calc(100% - 4px));box-shadow:0 0 40px #ff3fb455;animation:spRoad .6s cubic-bezier(.3,0,.2,1) 1.05s forwards}
-#splash .road::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;margin-left:-3px;background:repeating-linear-gradient(#fff 0 22px,transparent 22px 56px);opacity:.95;animation:spDash .28s linear infinite}
+#splash .gnd{position:absolute;left:0;right:0;top:var(--hz);bottom:0;background:#1a0f30;border-top:2px solid #22f2ff;box-shadow:0 -2px 18px #22f2ff;overflow:hidden}
+#splash .rd{position:absolute;inset:0;width:100%;height:100%}
 #splash .arw{position:absolute;left:50%;top:calc(50% + 2px);width:50px;height:62px;margin:-31px 0 0 -25px;transform-origin:50% 60%;animation:spLand .75s cubic-bezier(.5,0,.2,1) 1.05s forwards;filter:drop-shadow(0 0 10px #fff8)}
 #splash b{position:absolute;left:0;right:0;top:calc(50% + 92px);text-align:center;font:700 40px/1 'Space Grotesk',sans-serif;letter-spacing:12px;margin-right:-12px;color:#fff;text-shadow:0 0 14px #ff3fb4,0 0 34px #ff3fb4;animation:spUp .5s ease .3s both,spOut .3s ease .75s forwards}
-#splash.go .sc{clip-path:none}
-#splash.go .arw{animation:spGo .55s cubic-bezier(.55,0,.85,.35) forwards}
-#splash.go .sky{transition:transform .6s cubic-bezier(.7,0,.25,1) .4s;transform:translateY(-100%)}
-#splash.go .gnd{transition:transform .6s cubic-bezier(.7,0,.25,1) .4s;transform:translateY(100%)}
-#splash.go{background:transparent;transition:background 0s .4s}
 @keyframes spPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes spOpen{to{clip-path:inset(0 0 0 0 round 0)}}
 @keyframes spSet{to{transform:translateY(70px) scale(1.25)}}
 @keyframes spPalmL{to{transform:translateX(-60vw) rotate(-14deg) scale(1.8)}}
 @keyframes spPalmR{to{transform:translateX(60vw) rotate(14deg) scale(1.8)}}
-@keyframes spRoad{to{transform:rotateX(80deg) scaleX(1)}}
-@keyframes spDash{to{background-position:0 56px}}
 @keyframes spLand{to{transform:translateY(calc(32vh - 20px)) perspective(200px) rotateX(48deg) scale(1.45)}}
-@keyframes spGo{from{transform:translateY(calc(32vh - 20px)) perspective(200px) rotateX(48deg) scale(1.45)}to{transform:translateY(42px) perspective(200px) rotateX(70deg) scale(.15);opacity:0}}
 @keyframes spUp{from{opacity:0;transform:translateY(10px)}}
 @keyframes spOut{to{opacity:0;transform:translateY(8px)}}
-@media (prefers-reduced-motion:reduce){#splash *,#splash *::after{animation:none!important}#splash .sc{clip-path:none}#splash .road{transform:rotateX(80deg)}#splash .sun,#splash .palm,#splash b{display:none}#splash.go{opacity:0;transition:opacity .3s}}
+@media (prefers-reduced-motion:reduce){#splash *,#splash *::after{animation:none!important}#splash .sc{clip-path:none}#splash .sun,#splash .palm,#splash b{display:none}#splash.spx{opacity:0;transition:opacity .3s}}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><div class="sc"><div class="sky"><div class="sun"><svg viewBox="0 0 100 100"><defs><linearGradient id="spSg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ff4f7b"/></linearGradient><clipPath id="spSc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#spSg)"/><g clip-path="url(#spSc)" fill="#7b2fd0"><rect x="0" y="58" width="100" height="5"/><rect x="0" y="68" width="100" height="6"/><rect x="0" y="79" width="100" height="7"/><rect x="0" y="91" width="100" height="9"/></g></svg></div><div class="palm pl"><svg viewBox="0 0 150 260"><g fill="#1b0f33" stroke="#1b0f33" stroke-linejoin="round"><path d="M58 260C60 190 64 110 74 48l8 2C72 112 68 190 68 260Z"/><path d="M78 46C60 30 30 28 4 42c26-2 48 4 70 12Z"/><path d="M78 46C70 22 50 6 24 2c20 12 36 28 48 50Z"/><path d="M78 46C88 22 108 8 134 6c-20 12-36 28-48 46Z"/><path d="M78 46c22-8 48-6 70 10-26-4-46-2-66 4Z"/><path d="M78 46C62 52 44 70 36 96c12-22 28-36 46-44Z"/><path d="M78 46c18 8 32 26 38 50-12-20-26-34-42-42Z"/></g></svg></div><div class="palm pr"><svg viewBox="0 0 150 260" style="transform:scaleX(-1)"><g fill="#1b0f33" stroke="#1b0f33" stroke-linejoin="round"><path d="M58 260C60 190 64 110 74 48l8 2C72 112 68 190 68 260Z"/><path d="M78 46C60 30 30 28 4 42c26-2 48 4 70 12Z"/><path d="M78 46C70 22 50 6 24 2c20 12 36 28 48 50Z"/><path d="M78 46C88 22 108 8 134 6c-20 12-36 28-48 46Z"/><path d="M78 46c22-8 48-6 70 10-26-4-46-2-66 4Z"/><path d="M78 46C62 52 44 70 36 96c12-22 28-36 46-44Z"/><path d="M78 46c18 8 32 26 38 50-12-20-26-34-42-42Z"/></g></svg></div></div><div class="gnd"><div class="road"></div></div><div class="arw"><svg viewBox="0 0 50 62"><path d="M25 3 47 57 25 45 3 57Z" fill="#fff" stroke="#1b0f33" stroke-width="3" stroke-linejoin="round"/></svg></div></div><b>BLIP</b></div>
+<div id="splash" aria-hidden="true"><div class="sc"><div class="sky"><div class="sun"><svg viewBox="0 0 100 100"><defs><linearGradient id="spSg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#ff9a3c"/><stop offset="1" stop-color="#ff4f7b"/></linearGradient><clipPath id="spSc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#spSg)"/><g clip-path="url(#spSc)" fill="#7b2fd0"><rect x="0" y="58" width="100" height="5"/><rect x="0" y="68" width="100" height="6"/><rect x="0" y="79" width="100" height="7"/><rect x="0" y="91" width="100" height="9"/></g></svg></div><div class="palm pl"><svg viewBox="0 0 150 260"><g fill="#1b0f33" stroke="#1b0f33" stroke-linejoin="round"><path d="M58 260C60 190 64 110 74 48l8 2C72 112 68 190 68 260Z"/><path d="M78 46C60 30 30 28 4 42c26-2 48 4 70 12Z"/><path d="M78 46C70 22 50 6 24 2c20 12 36 28 48 50Z"/><path d="M78 46C88 22 108 8 134 6c-20 12-36 28-48 46Z"/><path d="M78 46c22-8 48-6 70 10-26-4-46-2-66 4Z"/><path d="M78 46C62 52 44 70 36 96c12-22 28-36 46-44Z"/><path d="M78 46c18 8 32 26 38 50-12-20-26-34-42-42Z"/></g></svg></div><div class="palm pr"><svg viewBox="0 0 150 260" style="transform:scaleX(-1)"><g fill="#1b0f33" stroke="#1b0f33" stroke-linejoin="round"><path d="M58 260C60 190 64 110 74 48l8 2C72 112 68 190 68 260Z"/><path d="M78 46C60 30 30 28 4 42c26-2 48 4 70 12Z"/><path d="M78 46C70 22 50 6 24 2c20 12 36 28 48 50Z"/><path d="M78 46C88 22 108 8 134 6c-20 12-36 28-48 46Z"/><path d="M78 46c22-8 48-6 70 10-26-4-46-2-66 4Z"/><path d="M78 46C62 52 44 70 36 96c12-22 28-36 46-44Z"/><path d="M78 46c18 8 32 26 38 50-12-20-26-34-42-42Z"/></g></svg></div></div><div class="gnd"><canvas class="rd"></canvas></div><div class="arw"><svg viewBox="0 0 50 62"><path d="M25 3 47 57 25 45 3 57Z" fill="#fff" stroke="#1b0f33" stroke-width="3" stroke-linejoin="round"/></svg></div></div><b>BLIP</b></div>
 <div id="map"></div>
 
 <div id="top" class="ui">
@@ -1385,10 +1375,33 @@ if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.re
   const askOri=()=>{DeviceOrientationEvent.requestPermission().catch(()=>{})};addEventListener("touchend",askOri,{once:true})}
 // Écran d'ouverture : il part dès qu'on a ta position (ou au bout de 3,5 s)
 const spT0=Date.now();let spGone=false,gpsWarned=false;
+// Route du splash : dessinée à la main en perspective (marche aussi sur iPhone)
+(()=>{const s=$("splash"),cv=s&&s.querySelector(".rd");if(!cv)return;const x=cv.getContext("2d"),dpr=Math.min(2,devicePixelRatio||1);
+  const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+  function fr(){if(!document.body.contains(cv))return;const w=cv.clientWidth*dpr,hh=cv.clientHeight*dpr;if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh}
+    const t=(Date.now()-spT0)/1000,r=ease((t-1.05)/.6);x.clearRect(0,0,w,hh);
+    if(r>0){const cx=w/2,bw=w*.62*r,Y=z=>hh/z;
+      x.beginPath();x.moveTo(cx,0);x.lineTo(cx+bw,hh);x.lineTo(cx-bw,hh);x.closePath();x.fillStyle="#2a1a47";x.fill();
+      x.strokeStyle="#ff3fb4";x.lineWidth=4*dpr;x.shadowColor="#ff3fb4";x.shadowBlur=14*dpr;x.beginPath();x.moveTo(cx,0);x.lineTo(cx+bw,hh);x.moveTo(cx,0);x.lineTo(cx-bw,hh);x.stroke();x.shadowBlur=0;
+      const P=1.1,D=.5,off=(t*2.6)%P;x.fillStyle="#fff";
+      for(let z0=1-off;z0<40;z0+=P){const za=Math.max(.6,z0),zb=z0+D;if(zb<=.6)continue;const ya=Y(za),yb=Y(zb),wa=7*dpr/za*r,wb=7*dpr/zb*r;
+        x.beginPath();x.moveTo(cx-wb,yb);x.lineTo(cx+wb,yb);x.lineTo(cx+wa,ya);x.lineTo(cx-wa,ya);x.closePath();x.fill()}}
+    requestAnimationFrame(fr)}
+  requestAnimationFrame(fr)})();
 function hideSplash(){if(spGone)return;spGone=true;const s=$("splash");if(!s)return;
   const rm=matchMedia("(prefers-reduced-motion: reduce)").matches;
   // on attend que la carte ait fini son gros chargement : la sortie reste fluide (max +1,5 s)
-  const go=()=>{if(s.classList.contains("go"))return;s.classList.add("go");setTimeout(()=>s.remove(),rm?350:1100)};
+  const go=()=>{if(s.classList.contains("spx"))return;s.classList.add("spx");
+    if(rm||!s.animate){setTimeout(()=>s.remove(),350);return}
+    const sc=s.querySelector(".sc"),arw=s.querySelector(".arw"),sky=s.querySelector(".sky"),gnd=s.querySelector(".gnd");
+    const cur=getComputedStyle(arw).transform;arw.style.animation="none";arw.style.transform=cur;sc.style.animation="none";sc.style.clipPath="none";
+    // 1) la flèche file vers l'horizon  2) l'écran s'ouvre le long de la ligne d'horizon
+    arw.animate([{transform:cur==="none"?"none":cur,opacity:1},{transform:"translateY(42px) scale(.12)",opacity:0}],{duration:520,easing:"cubic-bezier(.55,0,.85,.35)",fill:"forwards"});
+    const o={duration:620,delay:380,easing:"cubic-bezier(.7,0,.25,1)",fill:"forwards"};
+    s.animate([{background:"#120a24"},{background:"rgba(18,10,36,0)"}],{duration:1,delay:380,fill:"forwards"});
+    sky.animate([{transform:"translateY(0)"},{transform:"translateY(-101%)"}],o);
+    const a=gnd.animate([{transform:"translateY(0)"},{transform:"translateY(101%)"}],o);
+    a.onfinish=()=>s.remove();setTimeout(()=>s.remove(),1600)};
   setTimeout(()=>{try{if(map.loaded())return requestAnimationFrame(go);map.once("idle",()=>requestAnimationFrame(go))}catch(e){}setTimeout(go,1500)},Math.max(0,(rm?300:2500)-(Date.now()-spT0)))}
 setTimeout(hideSplash,3500);
 if(navigator.geolocation){
@@ -3755,7 +3768,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797693916";
+const APP_VER="1797694561";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
