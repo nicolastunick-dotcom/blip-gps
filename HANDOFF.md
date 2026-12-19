@@ -11,7 +11,7 @@
 ## Règles
 - À chaque push : `version.txt` mis à jour ET la constante `APP_VER` dans `index.html` identique.
   `OLD=$(cat version.txt) && V=$(date +%s) && sed -i "s/APP_VER=\"$OLD\"/APP_VER=\"$V\"/" index.html && printf "%s" "$V" > version.txt`
-- Tests : `npm test` (Playwright déjà installé, ne pas faire `npm install playwright`). `ONLY="texte"` pour un seul test, `SHOTS=dossier` pour des captures. Faux Supabase : `tests/fake-supabase.mjs`.
+- Tests : `npm test` (Playwright déjà installé, ne pas faire `npm install playwright`). `ONLY="texte"` pour un seul test, `SHOTS=dossier` pour des captures, `PORT=` pour lancer deux suites en parallèle. Faux Supabase : `tests/fake-supabase.mjs`.
 - Vérif syntaxe rapide : extraire le `<script>` et faire `new Function(js)`.
 - Marketing : ne jamais dire que l'app est codée avec l'IA ; pas de lien/URL dans les vidéos pour l'instant ; aucune marque GTA/Rockstar.
 - Jamais de clés secrètes dans le repo (ElevenLabs, Stripe `sk_`, `whsec_` → uniquement dans les secrets Supabase via le dashboard).
@@ -30,13 +30,15 @@
 - Accueil 1re ouverture : bulle au centre (Continuer / Passer) puis tuto en 10 bulles qui éclairent chaque bouton (`TOUR` dans index.html, `#tour`). « Revoir le tuto » dans Paramètres > Compte.
 - Splash : logo qui s'ouvre, route néon dessinée en canvas (marche sur iPhone), la flèche roule puis l'écran s'ouvre en deux sur la carte.
 
-## Dernière session (19/12/2026, 2e)
-- Splash validé par Nicolas sur iPhone.
-- Carte néon par défaut (commit `7d938af`).
-- Nouvel accueil + tuto en bulles (recherche, micro Lucia, menu, signaler, convoi, amis, lieux, style de carte, compte, recentrer). Le menu reste ouvert pendant le tuto.
-- 27/27 tests (le test « Voix : lieux » est lent et échoue parfois au hasard : le relancer seul).
+## Dernière session (19/12/2026, 3e)
+- Carte néon par défaut ; accueil + tuto en bulles (11 étapes, dont le micro Lucia et « Mets Blip sur ton écran d'accueil » avec les gestes iPhone/Android). Paramètres > Revoir le tuto.
+- **Panneau admin** : `admin.html` + `admin.js`, lien dans Paramètres visible pour l'admin seulement. Connexion + code à 6 chiffres (TOTP, appli Mots de passe de l'iPhone) obligatoire : toutes les fonctions SQL `admin_*` exigent `aal2` et `private.admins`. On y gère Premium offert, blocages (24 h / 7 j / définitif, avec motif), convois, signalements, journal. Migration `admin_panel` (ajouts seulement).
+- Bug TOTP corrigé : la clé en attente est gardée au rechargement (avant, chaque rechargement en créait une nouvelle).
+- Lucia : destinations lointaines (ex. Amsterdam). Lieu introuvable mais ville connue → centre-ville, et elle le dit. « Quartier rouge » n'existe pas sur la carte (c'est « de Wallen » / « red light district »).
+- Code rangé par 3 agents : sommaire du JS, CSS raccourci (693 → 508 lignes, rendu identique), tests en sections avec helpers, README réécrit. Skill `ponytail` installé.
+- 31/31 tests.
 
 ## À faire / en attente
-- Nicolas doit tester le tuto sur iPhone : vider les données du site ou Paramètres > Revoir le tuto.
+- Nicolas : activer le code admin sur iPhone (supprimer les anciennes entrées « Blip » dans Mots de passe), tester le panneau, le tuto et Lucia vers une ville lointaine.
 - Plus tard : nom de domaine, Stripe, app native (Capacitor) quand les convois ont du monde, km côté serveur pour un classement, cadres de récompense visibles par les amis.
-- Conseil : arrêter d'empiler des fonctions, faire tester à de vrais utilisateurs (5 potes en convoi). Le tuto était la dernière brique avant ça.
+- Conseil : arrêter d'empiler des fonctions, faire tester à de vrais utilisateurs (5 potes en convoi).
