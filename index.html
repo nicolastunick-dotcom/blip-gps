@@ -1834,12 +1834,18 @@ function audioMode(){try{if(AS)AS.type=(micN>0||agentOn)?"play-and-record":"tran
 if(SR&&SR.prototype&&SR.prototype.start){const st0=SR.prototype.start;
   SR.prototype.start=function(){micN++;audioMode();let done=false;const end=()=>{if(done)return;done=true;micN=Math.max(0,micN-1);setTimeout(audioMode,150)};
     this.addEventListener("end",end);this.addEventListener("error",()=>setTimeout(end,300));
-    // Micro à la demande : si personne ne parle pendant 4 s, on le ferme pour rendre le son au
-    // téléphone ; dès qu'une voix est détectée, on laisse finir la phrase (10 s au plus).
-    if(!this.continuous){const me=this;let tm=setTimeout(()=>{try{me.stop()}catch(e){}},4000);
-      const heard=()=>{clearTimeout(tm);tm=setTimeout(()=>{try{me.stop()}catch(e){}},10000)};
-      ["soundstart","speechstart","result"].forEach(k=>this.addEventListener(k,heard,{once:true}));
-      this.addEventListener("end",()=>clearTimeout(tm))}
+    // Micro à la demande : si personne ne parle pendant 6 s, on le ferme pour rendre le son au
+    // téléphone. Pour savoir qu'on parle (iOS ne signale pas toujours speechstart), on écoute les
+    // résultats partiels, mais on ne transmet au code que la phrase finale (ou la dernière entendue).
+    if(!this.continuous){const me=this,h=me.onresult;let last="",sent=false,tm;
+      const flush=()=>{if(!sent&&last.trim()){sent=true;h.call(me,{results:[[{transcript:last}]]})}};
+      const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{if(h)flush();try{me.stop()}catch(e){}},ms)};arm(6000);
+      if(!me.interimResults&&h){me.interimResults=true;const oe=me.onend;
+        me.onresult=e=>{const r=e.results[e.results.length-1];if(!r||!r[0])return;last=r[0].transcript;
+          if(r.isFinal){clearTimeout(tm);flush()}else arm(1800)};
+        me.onend=e=>{flush();if(oe)oe.call(me,e)}}
+      else ["soundstart","speechstart","result"].forEach(k=>me.addEventListener(k,()=>arm(10000)));
+      me.addEventListener("end",()=>clearTimeout(tm))}
     try{return st0.apply(this,arguments)}catch(e){end();throw e}}}
 audioMode();
 function listen(){
@@ -3036,7 +3042,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797678929";
+const APP_VER="1797679685";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
