@@ -306,6 +306,7 @@ b,strong{font-weight:700}
 #crow2 button{min-width:0;padding:4px 2px;font-size:11.5px;flex-direction:column;gap:3px;height:50px;line-height:1}#crow2 button svg{width:18px;height:18px;flex:none}#crow2 button b{line-height:18px}
 
 /* Micro */
+body.nav #bMic{width:72px;height:72px;position:relative}body.nav #bMic::after{content:"";position:absolute;inset:-22px}
 #bMic{width:62px;height:62px;box-shadow:0 12px 28px -6px color-mix(in srgb,var(--acc) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.18)}
 #bRec{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);font-weight:700}
 
@@ -1781,19 +1782,19 @@ async function findPlace(q){
   for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);const sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);if(sc>bs){bs=sc;best=x}}
   return best&&bs>=.2?best:null;
 }
-async function command(raw){
+async function command(raw,onlyDest){
   last="";
   const s=norm(raw);
   if(!pos){toast("Place d'abord ta position (GPS ou touche la carte)");say("Erreur : je ne connais pas encore ta position");return last}
   const go=/\b(emmene|amene|guide|conduis|lance|demarre)\b/.test(s);
   // enregistrer : "enregistre ce point comme chez Mathéo"
   const sv=s.match(/\b(enregistre|sauvegarde|memorise|appelle)\b.*?\b(comme|sous|en tant que|le nom)\b (.+)$/);
-  if(sv){const ll=(/\b(ici|endroit|position|je suis|ou je suis)\b/.test(s)||!dest)?pos:dest;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
+  if(sv&&!onlyDest){const ll=(/\b(ici|endroit|position|je suis|ou je suis)\b/.test(s)||!dest)?pos:dest;const nm=raw.trim().split(/\s+/).slice(-sv[3].split(" ").length).join(" ");addFav(nm,ll);return last}
   const pk=/\b(radar|radars|controle de vitesse|jumelles|zone de danger|flash|flasheur)\b/.test(s)?"zone":/\b(accident|carambolage)\b/.test(s)?"accident":/\b(objet|debris|pneu|animal|chien|sanglier|biche)\b/.test(s)?"objet":/\b(travaux|chantier)\b/.test(s)?"travaux":/\b(route (fermee|barree|coupee)|fermee|barree)\b/.test(s)?"fermee":/\b(vehicule|voiture|camion) (arrete|en panne|a l arret|sur le bas cote)|en panne\b/.test(s)?"vehicule":/\b(verglas|neige|brouillard|inondation|innondee|grele)\b/.test(s)?"meteo":/\b(bouchon|embouteillage|ca bouchonne)\b/.test(s)?"bouchon":/\b(danger|obstacle|nid de poule|trou)\b/.test(s)?"danger":"";
-  if(pk&&!/\b(plus proche|ou est|emmene|aller)\b/.test(s)&&/\b(ici|la|signale|signaler|y a|il y a|attention|sur la route|devant|bas cote|sur le cote|bande d arret)\b/.test(s)&&!/\b(sur (le|mon) trajet|y a t il|est ce qu)\b/.test(s)){
+  if(pk&&!onlyDest&&!/\b(plus proche|ou est|emmene|aller)\b/.test(s)&&/\b(ici|la|signale|signaler|y a|il y a|attention|sur la route|devant|bas cote|sur le cote|bande d arret)\b/.test(s)&&!/\b(sur (le|mon) trajet|y a t il|est ce qu)\b/.test(s)){
     const r=await pubReport(pk);toast(r);say(r.replace(/ Plus 5 points\./,""));return last}
   const rp=s.match(/\b(police|flics?|keufs?|gendarmes?|controle|bleus)\b/);
-  if(rp&&!go&&/\b(ici|signale|signaler|point|attention|y a|il y a)\b/.test(s)&&!/\b(commissariat|gendarmerie|station|le plus proche|la plus proche)\b/.test(s)){
+  if(rp&&!onlyDest&&!go&&/\b(ici|signale|signaler|point|attention|y a|il y a)\b/.test(s)&&!/\b(commissariat|gendarmerie|station|le plus proche|la plus proche)\b/.test(s)){
     const k="police";
     const pv=s.match(/\b(?:previens|previens|envoie a|dis a|alerte)\s+(.+?)(?:\s+(?:que|qu|qu'il|parce)\b|$)/);
     const r=await report(k,raw,pv?pv[1]:"");toast(r);say(r);return last}
@@ -3015,9 +3016,21 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797677399";
+const APP_VER="1797678175";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
+// Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
+// La musique continue (c'est Siri qui écoute, pas Blip). On garde la phrase de côté
+// au cas où une mise à jour recharge la page avant qu'elle soit traitée.
+{const q=new URLSearchParams(location.search),t=(q.get("dire")||"").trim().slice(0,200);
+ if(t){try{sessionStorage.setItem("blipDire",t)}catch(e){}q.delete("dire");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:"")+location.hash)}
+ let said="";try{said=sessionStorage.getItem("blipDire")||""}catch(e){}
+ if(said){const t0=Date.now();const run=async()=>{
+   if(!pos||!map.isStyleLoaded()){if(Date.now()-t0<25000)return setTimeout(run,400);try{sessionStorage.removeItem("blipDire")}catch(e){}toast("Place d'abord ta position (GPS ou touche la carte)");return}
+   try{sessionStorage.removeItem("blipDire")}catch(e){}
+   const r=await command(said,true);
+   if(dest&&R&&!nav&&!/^Erreur/.test(String(r||"")))startNav()};
+  setTimeout(run,700)}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 
 // ---------- Boutons ----------

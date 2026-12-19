@@ -266,6 +266,22 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Raccourci Siri : Blip ouvert avec ?dire=maquigny → guidage vers Macquigny", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { query: "?dire=maquigny" });
+    await p.waitForFunction(() => document.body.classList.contains("nav"), null, { timeout: 10000 }).catch(() => {});
+    check(await p.evaluate(() => document.body.classList.contains("nav")), "le guidage ne démarre pas");
+    check(!/dire=/.test(p.url()), "la phrase reste dans l'adresse (elle se relancerait au rechargement)");
+    await p.reload(); await p.waitForTimeout(2500);
+    check(!(await p.evaluate(() => document.body.classList.contains("nav"))), "la phrase est rejouée après rechargement");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+    // un lien piégé ne doit pas pouvoir publier un signalement en ton nom
+    const ctx2 = await newCtx(); const p2 = await open(ctx2, { query: "?dire=" + encodeURIComponent("signale police ici") });
+    await p2.waitForTimeout(3000);
+    check(!/signal|police|prudence/i.test((await txt(p2, "#toast")) + (await txt(p2, "#srLive"))), "un lien ?dire= a déclenché un signalement");
+    await ctx2.close();
+  });
+
   await test("Premium : l'écran s'ouvre depuis les réglages, la page légale existe", async () => {
     const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u1" });
     await p.click("#bMenu").catch(() => {}); await p.waitForTimeout(250); await p.click("#bSet"); await p.waitForTimeout(300);
