@@ -47,9 +47,10 @@ const results = [];
 let browser;
 function check(cond, msg) { if (!cond) throw new Error(msg); }
 async function test(name, fn) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return; // ONLY="Convoi public" npm test
   const t0 = Date.now();
   try { await fn(); results.push([true, name]); console.log(`  ✔ ${name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); }
-  catch (e) { results.push([false, name]); console.log(`  ✘ ${name}\n      ${e.message.split("\n")[0]}`); }
+  catch (e) { results.push([false, name]); console.log(`  ✘ ${name}\n      ${e.message.split("\n").slice(0, process.env.ONLY ? 6 : 1).join("\n      ")}`); }
 }
 async function newCtx(opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, locale: "fr-FR", ...(opts.noGps ? {} : { geolocation: START, permissions: ["geolocation"] }) });
@@ -247,6 +248,71 @@ function along(c, d) {
     check(/Invitation/.test(await txt(B, "#cvBar")), "l'invité n'a pas rejoint le convoi");
     await A.waitForTimeout(2500);
     check((await A.locator(".cvrow").allInnerTexts()).some((t) => /invite01/.test(t)), "le chef ne voit pas l'invité dans la liste");
+    await ctx.close();
+  });
+
+  await test("Convoi sans compte : créer en 1 clic", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: "guest" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openConvoy(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Rasso du soir");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor({ timeout: 6000 });
+    check(/Rasso du soir/.test(await txt(A, "#hub")), "le convoi invité n'est pas créé");
+    check(!A.errors.length, "erreurs : " + A.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Convoi public : vu autour, membres visibles, demande acceptée par le chef", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: true, user: "u1" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openConvoy(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Balade publique");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor({ timeout: 4000 });
+    await A.click("#hub .cvpub");
+    await A.waitForTimeout(800);
+    const B = await open(ctx, { sb: true, user: "u2" });
+    await B.locator(".ncmk").first().waitFor({ timeout: 8000 });
+    await B.locator(".ncmk").first().click();
+    await B.waitForTimeout(400);
+    const t = await txt(B, "#ncSheet");
+    check(/Balade publique/.test(t) && /nico02/.test(t), "la fiche du convoi ne montre pas ses membres : " + t.slice(0, 120));
+    check((await B.locator('#ncSheet button:text-is("Ajouter")').count()) === 1, "pas de bouton Ajouter sur les membres");
+    if (process.env.SHOTS) await B.screenshot({ path: process.env.SHOTS + "/convoi-public.png" });
+    await B.click('#ncSheet button:has-text("Demander à rejoindre")');
+    await A.waitForTimeout(11000);
+    if (!(await A.locator("#hub").isVisible())) await openConvoy(A);
+    await A.locator('#hub button:text-is("Accepter")').waitFor({ timeout: 6000 });
+    if (process.env.SHOTS) await A.screenshot({ path: process.env.SHOTS + "/convoi-demande.png" });
+    await A.click('#hub button:text-is("Accepter")');
+    await B.waitForTimeout(6500);
+    check(/Balade publique/.test(await txt(B, "#cvBar")), "le demandeur n'est pas entré dans le convoi après acceptation");
+    check(!A.errors.length && !B.errors.length, "erreurs : " + [...A.errors, ...B.errors].join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Fin de sortie : kilomètres, carte à partager, relancer", async () => {
+    const ctx = await newCtx();
+    const A = await open(ctx, { sb: true, user: "u1" });
+    await A.evaluate(() => localStorage.removeItem("fakedb"));
+    await openConvoy(A);
+    await A.fill('input[placeholder^="Nom (ex"]', "Run du samedi");
+    await A.click('#hub button:text-is("Créer")');
+    await A.locator("#hub .cvcode").waitFor({ timeout: 4000 });
+    for (let i = 1; i <= 6; i++) { await ctx.setGeolocation({ latitude: START.latitude + i * 0.0009, longitude: START.longitude }); await A.waitForTimeout(2300); }
+    await A.click('#hub button:text-is("Terminer le convoi")');
+    await A.locator("#endSh").waitFor({ state: "visible", timeout: 4000 });
+    const km = parseFloat((await txt(A, "#endKm")).replace(",", "."));
+    check(km >= 0.3 && km < 1.5, "kilomètres de la sortie faux : " + km);
+    if (process.env.SHOTS) await A.screenshot({ path: process.env.SHOTS + "/fin-sortie.png" });
+    if (process.env.SHOTS) { await A.evaluate(() => { navigator.canShare = () => false; }); const [dl] = await Promise.all([A.waitForEvent("download"), A.click("#endShare")]); await dl.saveAs(process.env.SHOTS + "/story.png"); }
+    await A.click("#endAgain");
+    await A.locator("#hub .cvcode").waitFor({ timeout: 5000 }).catch(() => {});
+    check(/Run du samedi/.test(await txt(A, "#cvBar")) || /Run du samedi/.test(await txt(A, "#hub")), "« Relancer » ne recrée pas la sortie");
+    check(!A.errors.length, "erreurs : " + A.errors.join(" ; "));
     await ctx.close();
   });
 

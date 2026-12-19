@@ -35,7 +35,6 @@ const code = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 const rpc = {
   my_plan: () => ({ data: { premium: false, until: null }, error: null }),
   create_convoy(a) {
-    if (U.is_anonymous) return err("Crée un compte (gratuit) pour lancer ton propre convoi");
     const d = db();
     const c = { id: "c" + Date.now(), code: code(), leader: U.id, name: a.p_name, dest_name: a.p_dest_name, dest_lng: a.p_dest_lng, dest_lat: a.p_dest_lat, max_members: 3, active: true, expires_at: new Date(Date.now() + 4e7).toISOString() };
     d.convoys.push(c);
@@ -60,6 +59,46 @@ const rpc = {
     else Object.assign(c, { dest_lng: a.p_lng, dest_lat: a.p_lat, dest_name: a.p_name });
     save(d); ping("cvupd", c);
     return { data: null, error: null };
+  },
+  set_convoy_public(a) {
+    const d = db(), c = d.convoys.find((c) => c.leader === U.id && c.active);
+    if (c) { c.is_public = !!a.p_on; save(d); }
+    return { data: null, error: null };
+  },
+  convoy_beacon(a) {
+    const d = db(), c = d.convoys.find((c) => c.leader === U.id && c.active && c.is_public);
+    if (c) { c.pub_lng = Math.round(a.p_lng / 0.005) * 0.005; c.pub_lat = Math.round(a.p_lat / 0.005) * 0.005; save(d); }
+    return { data: null, error: null };
+  },
+  nearby_convoys() {
+    const d = db(), rq = d.convoy_requests || [];
+    const out = d.convoys.filter((c) => c.is_public && c.active && c.pub_lng != null && !d.convoy_members.some((m) => m.convoy_id === c.id && m.user_id === U.id))
+      .map((c) => ({ id: c.id, name: c.name, lng: c.pub_lng, lat: c.pub_lat, max_members: c.max_members, dist_km: 0.4,
+        my_request: (rq.find((q) => q.convoy_id === c.id && q.user_id === U.id) || {}).status || null,
+        members: d.convoy_members.filter((m) => m.convoy_id === c.id).map((m) => ({ id: m.user_id, pseudo: (d.profiles.find((p) => p.id === m.user_id) || {}).pseudo || "Pilote", avatar: (d.profiles.find((p) => p.id === m.user_id) || {}).avatar || null, lead: m.user_id === c.leader })) }));
+    return { data: out, error: null };
+  },
+  request_join_convoy(a) {
+    const d = db(); d.convoy_requests = d.convoy_requests || [];
+    let q = d.convoy_requests.find((q) => q.convoy_id === a.p_convoy && q.user_id === U.id);
+    if (!q) { q = { id: "q" + Date.now(), convoy_id: a.p_convoy, user_id: U.id, status: "pending" }; d.convoy_requests.push(q); }
+    save(d); return { data: q.status, error: null };
+  },
+  my_convoy_requests() {
+    const d = db(), c = d.convoys.find((c) => c.leader === U.id && c.active);
+    const L = c ? (d.convoy_requests || []).filter((q) => q.convoy_id === c.id && q.status === "pending").map((q) => ({ id: q.id, user_id: q.user_id, pseudo: (d.profiles.find((p) => p.id === q.user_id) || {}).pseudo || "Pilote", avatar: null })) : [];
+    return { data: L, error: null };
+  },
+  answer_join_request(a) {
+    const d = db(), q = (d.convoy_requests || []).find((q) => q.id === a.p_req);
+    if (!q) return err("Demande introuvable");
+    q.status = a.p_ok ? "accepted" : "refused";
+    if (a.p_ok) { d.convoy_members = d.convoy_members.filter((m) => m.user_id !== q.user_id); d.convoy_members.push({ convoy_id: q.convoy_id, user_id: q.user_id }); }
+    save(d); ping("dbchg"); return { data: q.status, error: null };
+  },
+  my_join_status(a) {
+    const q = (db().convoy_requests || []).find((q) => q.convoy_id === a.p_convoy && q.user_id === U.id);
+    return { data: q ? q.status : null, error: null };
   },
   leave_convoy() {
     const d = db();

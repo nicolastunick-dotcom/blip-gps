@@ -229,6 +229,17 @@ body.nav #side button+button{border-top:none;border-bottom:1px solid var(--line)
 #toast{left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 70px);background:rgba(0,0,0,.82);padding:10px 16px;border-radius:14px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
 body.nav #toast{top:calc(env(safe-area-inset-top) + 110px)}
 .av.pic,.cva.pic,.tmk i.pic,.avb.pic{padding:0;overflow:hidden;background:none!important;color:transparent}.av img,.cva img,.tmk i img,.avb img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}.av svg,.cva svg,.tmk i svg,.avb svg{border-radius:50%}
+#ncSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:28px;padding:16px;z-index:40;max-height:72vh;overflow:auto;background:var(--sf);border:1px solid rgba(255,255,255,.075);box-shadow:0 30px 60px -20px rgba(0,0,0,.75)}
+#ncSheet .hrow .hbtn{flex:none}
+.ncmk{display:flex;flex-direction:column;align-items:center;cursor:pointer}.ncmk .av{width:38px;height:38px;border-radius:50%;border:3px solid #22f2ff;box-shadow:0 0 0 1.5px rgba(0,0,0,.4),0 0 16px #22f2ff;display:grid;place-items:center;font:700 15px var(--fd);color:#fff;background:#2a2140;position:relative}
+.ncmk .av::after{content:attr(data-n);position:absolute;right:-8px;top:-6px;min-width:18px;height:18px;border-radius:9px;background:#ff2bd6;color:#fff;font:800 11px/18px var(--fb);text-align:center;padding:0 4px}
+.ncmk b{margin-top:3px;font:700 11px var(--fb);color:#fff;background:rgba(10,6,24,.82);padding:2px 7px;border-radius:8px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.cvpub{display:flex;gap:10px;align-items:flex-start;margin:10px 0;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);cursor:pointer}.cvpub input{margin-top:3px;width:20px;height:20px;accent-color:#22f2ff;flex:none}.cvpub span{display:flex;flex-direction:column;gap:2px}.cvpub small{opacity:.7;font-size:12.5px}
+#endSh{position:fixed;inset:0;z-index:41;display:grid;place-items:end center;background:rgba(6,3,14,.55)}#endSh.hide{display:none}
+#endSh>div{width:min(440px,calc(100% - 16px));margin:0 8px calc(env(safe-area-inset-bottom) + 8px);border-radius:28px;padding:22px 20px 14px;background:var(--sf);border:1px solid rgba(255,255,255,.075)}
+#endSh h2{font:600 25px/1.15 var(--fd);margin:2px 0 14px}.endst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}.endst div{background:rgba(255,255,255,.06);border-radius:16px;padding:12px 6px;text-align:center}.endst b{display:block;font:800 26px var(--fd);color:#fff}.endst small{opacity:.7;font-size:12px}
+.endfaces{display:flex;justify-content:center;margin:0 0 16px}.endfaces .av{width:42px;height:42px;border-radius:50%;border:2px solid var(--sf);margin-left:-8px;display:grid;place-items:center;font:700 16px var(--fd);background:#3a2a66;color:#fff}
+#endSh .hbtn,#ncSheet .hbtn.wide{width:100%;height:48px;font-size:16px}#endSh .lnk{display:block;margin:10px auto 0;background:none;color:var(--mute);text-decoration:underline}
 #avSheet{left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);border-radius:28px;padding:16px;z-index:40;max-height:78vh;overflow:auto;background:var(--sf);border:1px solid rgba(255,255,255,.075);box-shadow:0 30px 60px -20px rgba(0,0,0,.75)}
 .avgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;margin:12px 0}.avgrid button{aspect-ratio:1;border-radius:50%;padding:0;border:3px solid transparent;background:none;overflow:hidden;cursor:pointer}.avgrid button.on{border-color:#fff;box-shadow:0 0 14px var(--acc)}
 .avtop{display:flex;align-items:center;gap:14px}.avb{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 26px var(--fd);color:#fff;background:color-mix(in srgb,var(--acc) 26%,#2a2140)}
@@ -716,6 +727,18 @@ body.sim #simTag{display:flex}
   <div id="pickList"></div>
   <button class="go h" id="pickGo" style="width:100%;margin-top:10px;height:48px;font-size:18px">Partager</button>
 </div>
+<div id="ncSheet" class="ui hide" role="dialog" aria-label="Convoi autour de toi">
+  <div class="rs-h"><b class="h" id="ncT">Convoi</b><button id="ncX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div id="ncBody"></div>
+</div>
+<div id="endSh" class="hide"><div class="glass">
+  <small class="eyebrow">Sortie terminée</small><h2 id="endName">Convoi</h2>
+  <div class="endst"><div><b id="endKm">0</b><small>km ensemble</small></div><div><b id="endMin">0</b><small>de route</small></div><div><b id="endCrew">1</b><small id="endCrewL">pilotes</small></div></div>
+  <div class="endfaces" id="endFaces"></div>
+  <button class="hbtn p wide" id="endShare" type="button">Partager en story</button>
+  <button class="hbtn wide" id="endAgain" type="button" style="margin-top:8px">Relancer la même sortie</button>
+  <button class="lnk" id="endX" type="button">Fermer</button>
+</div></div>
 <div id="avSheet" class="ui hide" role="dialog" aria-label="Photo de profil">
   <div class="rs-h"><b class="h">Photo de profil</b><button id="avX" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="avtop"><div class="avb" id="avCur"></div><div class="avacts"><button class="hbtn p" id="avUp" type="button">Importer une photo</button><button class="hbtn quiet" id="avDel" type="button">Retirer</button></div></div>
@@ -768,7 +791,7 @@ body.sim #simTag{display:flex}
 <div id="joinSh" class="hide"><div class="glass">
   <i class="tile" data-ic="car"></i><h2>On t'attend</h2><p id="joinTxt">Tu es invité dans un convoi Blip. Tu verras les voitures du groupe en direct sur la carte, et elles te verront aussi.</p>
   <div class="cvcode" id="joinCode">------</div>
-  <form class="hin" id="joinForm"><input id="joinPseudo" placeholder="Ton pseudo (ex : max02)" maxlength="20" autocomplete="nickname"><button class="hbtn p" id="joinGo" type="submit">Rejoindre</button></form>
+  <form class="hin" id="joinForm"><input id="joinPseudo" placeholder="Ton pseudo (facultatif)" maxlength="20" autocomplete="nickname"><button class="hbtn p" id="joinGo" type="submit">Rejoindre</button></form>
   <div class="lnks"><button class="lnk" id="joinAcc" type="button">J'ai déjà un compte</button><button class="lnk" id="joinNo" type="button">Pas maintenant</button></div>
 </div></div>
 <div id="pay" class="hide"><div class="glass" style="position:relative">
@@ -852,7 +875,7 @@ const P={
 let theme="neon";
 try{theme=localStorage.getItem("blip-theme")||"neon"}catch(e){}
 if(!P[theme])theme="neon";
-const CFG_DEF={units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,luciaPro:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
+const CFG_DEF={nearCv:true,units:"km",wake:true,mapStyle:"auto",view3d:true,northUp:false,autoZoom:true,vehicle:"arrow",speedo:true,limit:true,limitVoice:true,pois:true,traffic:true,jamVoice:true,luciaPro:true,friendPins:true,voice:true,curveAlerts:true,curveVoice:true,msgVoice:true,avoidToll:false,avoidMotorway:false,avoidFerry:false,fuel:"any"};
 let cfg={...CFG_DEF};try{Object.assign(cfg,JSON.parse(localStorage.getItem("blip-cfg")||"{}"))}catch(e){}
 const autoTheme=()=>{const h=new Date().getHours();return h>=7&&h<19?"jour":"neon"};
 theme=cfg.mapStyle==="auto"?autoTheme():(P[cfg.mapStyle]?cfg.mapStyle:"neon");
@@ -2579,6 +2602,8 @@ async function avFromFile(f){
     for(let q=.7;d.length>38000&&q>.3;q-=.15)d=c.toDataURL("image/jpeg",q);
     if(d.length>38000)return toast("Image trop lourde");await saveAvatar(d)}catch(e){console.warn(e);toast("Impossible de lire cette image")}}
 $("avX").onclick=()=>$("avSheet").classList.add("hide");
+$("ncX").onclick=()=>$("ncSheet").classList.add("hide");
+$("endX").onclick=()=>$("endSh").classList.add("hide");
 $("avUp").onclick=()=>$("avFile").click();
 $("avFile").onchange=e=>{avFromFile(e.target.files[0]);e.target.value=""};
 $("avDel").onclick=()=>saveAvatar(null);
@@ -2588,7 +2613,7 @@ async function hubStart(){
   if(!me&&guestPseudo){const g=guestPseudo;guestPseudo="";if(!await savePseudo(g))await savePseudo((g.slice(0,16)+Math.floor(Math.random()*900+100)))}
   authView();
   await loadFriends();await loadMsgs();
-  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium !")});
+  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin).then(tryPendingCreate);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium !")});
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -2930,7 +2955,16 @@ async function luciaToken(){
 }
 
 // ---------- Invitation par lien : …/blip-gps/?convoi=CODE ----------
-const JKEY="blip-join";let guestPseudo="",joinOK=null;
+const JKEY="blip-join";let guestPseudo="",joinOK=null,createOK=null;
+const autoPseudo=()=>"Pilote"+Math.floor(1000+Math.random()*9000);
+// Créer un convoi sans compte : connexion invité automatique, puis création
+async function guestCreate(name){
+  if(!sb)return toast("Connexion au serveur… réessaie dans 2 secondes");
+  guestPseudo=autoPseudo();createOK=name||"Convoi";
+  const {error}=await sb.auth.signInAnonymously();
+  if(error){guestPseudo="";createOK=null;toast("Crée ton compte en 30 s pour lancer un convoi");$("bAcc").click();return}
+  toast("Je lance ton convoi…")}
+async function tryPendingCreate(){if(createOK&&user&&!CV){const n=createOK;createOK=null;await cvCreate(n)}}
 function pendingJoin(){try{const j=JSON.parse(localStorage.getItem(JKEY)||"null");if(j&&Date.now()-j.t<12*3600e3)return j.c}catch(e){}return null}
 function setPending(c){try{c?localStorage.setItem(JKEY,JSON.stringify({c,t:Date.now()})):localStorage.removeItem(JKEY)}catch(e){}}
 (()=>{const q=new URLSearchParams(location.search),c=(q.get("convoi")||"").toUpperCase();
@@ -2945,8 +2979,8 @@ function openJoin(c){$("joinCode").textContent=c;const cf=!!user;$("joinSh").cla
   $("joinSh").classList.remove("hide");if(!cf)setTimeout(()=>$("joinPseudo").focus(),300)}
 $("joinForm").onsubmit=async e=>{e.preventDefault();const code=$("joinCode").textContent;
   if(user){$("joinSh").classList.add("hide");setPending(null);if(/^[A-HJ-NP-Z2-9]{6}$/.test(code))await cvJoin(code);return}
-  const p=$("joinPseudo").value.trim();
-  if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p))return toast("Pseudo : 3 à 20 caractères (lettres, chiffres, . - _)");
+  const p=$("joinPseudo").value.trim()||autoPseudo();
+  if(!/^[A-Za-z0-9_.-]{3,20}$/.test(p))return toast("Pseudo : 3 à 20 caractères (lettres, chiffres, . - _), ou laisse vide");
   if(!sb)return toast("Connexion au serveur… réessaie dans 2 secondes");
   guestPseudo=p;joinOK=code;const {error}=await sb.auth.signInAnonymously();
   if(error){guestPseudo="";$("joinSh").classList.add("hide");toast("Crée ton compte en 30 s : le convoi sera rejoint tout seul");$("bAcc").click();return}
@@ -3069,12 +3103,14 @@ function cvDraw(){
   }
 }
 async function cvClose(){
+  cvEnd();
   if(cvChan&&user){try{cvChan.send({type:"broadcast",event:"bye",payload:{u:user.id}})}catch(e){}}
   if(cvChan){sb.removeChannel(cvChan);cvChan=null}if(cvDbChan){sb.removeChannel(cvDbChan);cvDbChan=null}
   CV=null;cvPos={};cvNames={};cvDraw();if(meetMk){meetMk.remove();meetMk=null}cvRefresh();
 }
-async function cvCreate(name){
-  const {data,error}=await sb.rpc("create_convoy",{p_name:name||"Convoi",p_dest_name:dest?(destName||"Destination").slice(0,80):null,p_dest_lng:dest?dest[0]:null,p_dest_lat:dest?dest[1]:null});
+async function cvCreate(name,d){
+  const D=d||(dest?{ll:dest,name:(destName||"Destination").slice(0,80)}:null);
+  const {data,error}=await sb.rpc("create_convoy",{p_name:name||"Convoi",p_dest_name:D?D.name:null,p_dest_lng:D?D.ll[0]:null,p_dest_lat:D?D.ll[1]:null});
   if(error)return toast(frErr(error));
   await cvOpen(data.id);cvShare();
 }
@@ -3095,6 +3131,98 @@ async function cvSetPoint(kind){
   if(kind==="meet"){CV.meet_lng=+ll[0].toFixed(6);CV.meet_lat=+ll[1].toFixed(6);CV.meet_name=nm;cvMeet()}else{CV.dest_lng=ll[0];CV.dest_lat=ll[1];CV.dest_name=nm}
   toast(kind==="meet"?"Point de regroupement envoyé à tout le convoi":"Destination envoyée à tout le convoi");
 }
+// ---------- Sortie : kilomètres, carte de fin à partager, relancer ----------
+let cvTrip=null,cvReqs=[],cvReqSeen={},cvBeaconAt=0,cvReqAt=0;
+function lastCv(){try{const L=JSON.parse(localStorage.getItem("blip-lastcv")||"null");if(L&&Date.now()-L.t<30*864e5)return L}catch(e){}return null}
+function cvTrack(){ // toutes les 2 s pendant un convoi
+  if(!CV||!pos)return;if(!cvTrip||cvTrip.id!==CV.id)cvTrip={id:CV.id,name:CV.name,km:0,t0:Date.now(),last:pos.slice(),crew:{},dest:CV.dest_lng!=null?{ll:[CV.dest_lng,CV.dest_lat],name:CV.dest_name||"Destination"}:null};
+  const d=dist(cvTrip.last,pos);if(d>3&&d<400){cvTrip.km+=d/1000;if(typeof rwAdd==="function")rwAdd(d/1000,true)}cvTrip.last=pos.slice();
+  (CV.members||[]).forEach(u=>{if(u!==user?.id)cvTrip.crew[u]={n:cvName(u),a:avOf(u)}});
+  if(CV.dest_lng!=null)cvTrip.dest={ll:[CV.dest_lng,CV.dest_lat],name:CV.dest_name||"Destination"};
+  try{localStorage.setItem("blip-lastcv",JSON.stringify({name:cvTrip.name,dest:cvTrip.dest,t:Date.now()}))}catch(e){}
+}
+function cvEnd(){const T=cvTrip;cvTrip=null;cvReqs=[];if(!T)return;
+  const min=(Date.now()-T.t0)/60000;if(T.km<0.3&&min<5)return;
+  const crew=Object.values(T.crew),S=$("endSh");$("endName").textContent=T.name;
+  $("endKm").textContent=T.km<10?T.km.toFixed(1).replace(".",","):Math.round(T.km);$("endMin").textContent=min<60?Math.round(min)+" min":Math.floor(min/60)+" h "+String(Math.round(min%60)).padStart(2,"0");
+  $("endCrew").textContent=crew.length+1;$("endCrewL").textContent=crew.length?"pilotes":"pilote";const F=$("endFaces");F.innerHTML="";
+  [{n:"Toi",a:me?.avatar}].concat(crew).slice(0,8).forEach(c=>F.append(avFill(el("div","av"),c.a,c.n)));
+  S.classList.remove("hide");
+  $("endShare").onclick=()=>cvShareCard(T,crew,min);
+  $("endAgain").onclick=()=>{S.classList.add("hide");cvRelaunch()};
+}
+async function cvRelaunch(){const L=lastCv();if(!L)return;if(!user)return guestCreate(L.name);await cvCreate(L.name,L.dest)}
+// Image 1080×1350 façon story : à poster sur Snap / Insta / TikTok
+async function cvShareCard(T,crew,min){
+  const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#1a0b3d");g.addColorStop(.55,"#0d0620");g.addColorStop(1,"#2a0b2f");x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  const glow=(cx,cy,r,col)=>{const q=x.createRadialGradient(cx,cy,0,cx,cy,r);q.addColorStop(0,col);q.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=q;x.fillRect(0,0,1080,1350)};
+  glow(200,260,520,"rgba(255,43,214,.35)");glow(900,1100,560,"rgba(34,242,255,.25)");
+  x.textAlign="center";x.fillStyle="#fff";x.font="800 54px system-ui,sans-serif";x.fillText("SORTIE EN CONVOI",540,190);
+  x.font="600 44px system-ui,sans-serif";x.fillStyle="#ffb3ef";x.fillText(T.name.slice(0,32),540,260);
+  const km=T.km<10?T.km.toFixed(1).replace(".",","):String(Math.round(T.km));
+  x.shadowColor="#ff2bd6";x.shadowBlur=40;x.fillStyle="#fff";x.font="900 260px system-ui,sans-serif";x.fillText(km,540,600);x.shadowBlur=0;
+  x.font="700 64px system-ui,sans-serif";x.fillStyle="#22f2ff";x.fillText("km ensemble",540,690);
+  x.font="600 46px system-ui,sans-serif";x.fillStyle="#d9d2ff";x.fillText((crew.length+1)+(crew.length?" pilotes":" pilote")+"  ·  "+(min<60?Math.round(min)+" min":Math.floor(min/60)+" h "+String(Math.round(min%60)).padStart(2,"0")),540,790);
+  const faces=[{a:me?.avatar,n:"Toi"}].concat(crew).slice(0,6),R=70,w0=540-(faces.length-1)*(R+14);
+  for(let i=0;i<faces.length;i++){const f=faces[i],cx=w0+i*(2*R+28),cy=960;x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.closePath();x.fillStyle="#3a2a66";x.fill();x.clip();
+    const src=f.a&&f.a.startsWith("g:")?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(avSVG(f.a.slice(2)).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace(/width="100%" height="100%"/,'width="140" height="140"')):f.a&&f.a.startsWith("data:image/")?f.a:null;
+    if(src){try{const im=new Image();im.src=src;await im.decode();x.drawImage(im,cx-R,cy-R,2*R,2*R)}catch(e){}}
+    else{x.fillStyle="#fff";x.font="800 64px system-ui,sans-serif";x.fillText(String(f.n||"?")[0].toUpperCase(),cx,cy+22)}
+    x.restore();x.lineWidth=6;x.strokeStyle="#fff";x.beginPath();x.arc(cx,cy,R,0,7);x.stroke()}
+  x.font="900 120px system-ui,sans-serif";const lg=x.createLinearGradient(380,0,700,0);lg.addColorStop(0,"#ff2bd6");lg.addColorStop(1,"#22f2ff");x.fillStyle=lg;x.fillText("BLIP",540,1220);
+  x.font="500 36px system-ui,sans-serif";x.fillStyle="#bfb6e6";x.fillText("Le GPS des sorties en bande",540,1280);
+  const blob=await new Promise(r=>c.toBlob(r,"image/png"));const file=new File([blob],"convoi-blip.png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:"Sortie en convoi"}).catch(()=>{})}
+  else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="convoi-blip.png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Image enregistrée : poste-la en story")}
+}
+// ---------- Convoi public (chef) ----------
+async function cvSetPublic(on){const {error}=await sb.rpc("set_convoy_public",{p_on:!!on});if(error)return toast(frErr(error));
+  CV.is_public=!!on;cvBeaconAt=0;cvBeacon();toast(on?"Ton convoi est visible par les Blip autour (à 500 m près)":"Convoi visible seulement par ses membres")}
+function cvBeacon(){if(!cvLead()||!CV.is_public||!pos||Date.now()-cvBeaconAt<30000)return;cvBeaconAt=Date.now();sb.rpc("convoy_beacon",{p_lng:pos[0],p_lat:pos[1]}).then(()=>{},()=>{})}
+async function cvReqPoll(){if(!cvLead()||!CV.is_public||Date.now()-cvReqAt<10000)return;cvReqAt=Date.now();
+  const {data}=await sb.rpc("my_convoy_requests");const L=Array.isArray(data)?data:[];
+  const nw=L.filter(q=>!cvReqSeen[q.id]);L.forEach(q=>cvReqSeen[q.id]=1);
+  const ch=L.length!==cvReqs.length;cvReqs=L;
+  if(nw.length){const q=nw[0];cvAlert(q.pseudo+" veut rejoindre ton convoi","Voir",()=>openHub("convoi"));if(cfg.voice&&!agentOn)speak(q.pseudo+" veut rejoindre le convoi")}
+  if(ch)cvRefresh()}
+async function cvAnswer(q,ok){const {error}=await sb.rpc("answer_join_request",{p_req:q.id,p_ok:ok});if(error)return toast(frErr(error));
+  cvReqs=cvReqs.filter(x=>x.id!==q.id);toast(ok?q.pseudo+" rejoint le convoi":"Demande refusée");if(ok)await cvRoster();cvRefresh()}
+// ---------- Convois publics autour de moi ----------
+let ncList=[],ncMk={},ncAt=0,ncWait=null;
+function ncFace(c){const m=(c.members||[]).find(x=>x.lead)||(c.members||[])[0]||{};return avFill(el("div","av"),m.avatar,m.pseudo||c.name)}
+function ncClear(){for(const k in ncMk){ncMk[k].remove();delete ncMk[k]}ncList=[]}
+async function ncPoll(force){
+  if(!cfg.nearCv||!user||!pos||!sb||document.hidden)return;if(!force&&Date.now()-ncAt<30000)return;ncAt=Date.now();
+  const {data,error}=await sb.rpc("nearby_convoys",{p_lng:pos[0],p_lat:pos[1]});if(error)return;
+  ncList=(Array.isArray(data)?data:[]).filter(c=>c&&isFinite(c.lng)&&isFinite(c.lat)&&(!CV||c.id!==CV.id));
+  const ids=new Set(ncList.map(c=>c.id));for(const k in ncMk)if(!ids.has(k)){ncMk[k].remove();delete ncMk[k]}
+  ncList.forEach(c=>{let m=ncMk[c.id];const n=(c.members||[]).length;
+    if(!m){const e=el("div","ncmk"),f=el("i"),b=el("b");e.append(f,b);e.onclick=ev=>{ev.stopPropagation();ncOpen(ncList.find(x=>x.id===c.id)||c)};m=ncMk[c.id]=new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat([c.lng,c.lat]).addTo(map)}
+    const e=m.getElement(),nf=ncFace(c);nf.dataset.n=n;e.replaceChild(nf,e.firstChild);
+    e.querySelector("b").textContent=c.name+" · "+n;m.setLngLat([c.lng,c.lat])})}
+function ncOpen(c){const S=$("ncSheet"),B=$("ncBody");B.innerHTML="";$("ncT").textContent=c.name;
+  const n=(c.members||[]).length;B.append(el("p","hint",n+" voiture"+(n>1?"s":"")+" · à ≈ "+c.dist_km+" km de toi · position approximative"));
+  (c.members||[]).forEach(m=>{const r=el("div","hrow"),t=el("div","tx");t.append(el("b",null,m.pseudo),el("span",null,m.lead?"chef du convoi":"pilote"));r.append(avFill(el("div","av"),m.avatar,m.pseudo),t);
+    const f=friends.find(x=>x.id===m.id);
+    if(m.id!==user?.id){const b=el("button","hbtn",f?(f.status==="accepted"?"Ami":"En attente"):"Ajouter");b.disabled=!!f;
+      b.onclick=async()=>{if(user.is_anonymous)return toast("Crée un compte (gratuit) pour ajouter des amis");
+        const {error}=await sb.from("friendships").insert({requester:user.id,addressee:m.id});
+        if(error)return toast(/duplicate|unique/i.test(error.message)?"Déjà ami ou demande déjà envoyée":"Demande pas envoyée, réessaie");
+        b.textContent="Demande envoyée";b.disabled=true;toast("Demande d'ami envoyée à "+m.pseudo+" : une fois acceptée, vous pourrez vous écrire");loadFriends()};r.append(b)}
+    B.append(r)});
+  const j=el("button","hbtn p wide",c.my_request==="pending"?"Demande envoyée au chef…":c.my_request==="refused"?"Le chef a refusé":"Demander à rejoindre");
+  j.disabled=c.my_request==="pending"||c.my_request==="refused";j.style.marginTop="12px";
+  j.onclick=async()=>{
+    const {data,error}=await sb.rpc("request_join_convoy",{p_convoy:c.id});if(error)return toast(frErr(error));
+    c.my_request=data;j.textContent=data==="refused"?"Le chef a refusé":"Demande envoyée au chef…";j.disabled=true;
+    if(data==="pending"){toast("Demande envoyée. Je te préviens dès que le chef répond.");ncWatch(c)}};
+  B.append(j);S.classList.remove("hide")}
+function ncWatch(c){clearInterval(ncWait);const t0=Date.now();
+  ncWait=setInterval(async()=>{if(Date.now()-t0>15*60000){clearInterval(ncWait);return}
+    const {data}=await sb.rpc("my_join_status",{p_convoy:c.id});
+    if(data==="accepted"){clearInterval(ncWait);$("ncSheet").classList.add("hide");await cvClose();await cvOpen(c.id);toast("Le chef t'a accepté dans « "+c.name+" »");ncPoll(true)}
+    else if(data==="refused"){clearInterval(ncWait);toast("Le chef de « "+c.name+" » a refusé")}},5000)}
 function cvShare(){
   if(!CV)return;const url=location.origin+location.pathname+"?convoi="+CV.code;
   const t="🚗 Rejoins mon convoi « "+CV.name+" » sur Blip : ouvre le lien, tu verras tout le groupe en direct. (code "+CV.code+")";
@@ -3106,10 +3234,13 @@ function convoySection(){
   if(!CV){
     w.append(el("p","hint","Roulez à plusieurs : chacun voit les autres en direct, et tu es prévenu si quelqu'un décroche."));
     const f1=el("form","hin"),n=el("input");n.placeholder="Nom (ex : Sortie du dimanche)";n.maxLength=40;f1.append(n,el("button","hbtn p","Créer"));
-    f1.onsubmit=e=>{e.preventDefault();cvCreate(n.value.trim())};
+    f1.onsubmit=e=>{e.preventDefault();user?cvCreate(n.value.trim()):guestCreate(n.value.trim())};
     const f2=el("form","hin"),c=el("input");c.placeholder="Code du convoi";c.maxLength=6;c.autocapitalize="characters";c.autocomplete="off";c.style.textTransform="uppercase";f2.append(c,el("button","hbtn","Rejoindre"));
-    f2.style.marginTop="8px";f2.onsubmit=e=>{e.preventDefault();const v=c.value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(v))return toast("Code à 6 caractères");cvJoin(v)};
-    w.append(f1,f2);return w;
+    f2.style.marginTop="8px";f2.onsubmit=e=>{e.preventDefault();const v=c.value.trim().toUpperCase();if(!/^[A-HJ-NP-Z2-9]{6}$/.test(v))return toast("Code à 6 caractères");if(user)cvJoin(v);else{setPending(v);openJoin(v)}};
+    w.append(f1,f2);
+    const L=lastCv();if(L){const r=el("button","hbtn wide","Relancer « "+L.name+" »");r.style.marginTop="12px";r.onclick=()=>cvRelaunch();w.append(r)}
+    if(ncList.length){w.append(el("div","hsec","Convois autour de toi"));ncList.forEach(c=>{const b=el("button","hrow");const t=el("div","tx");t.append(el("b",null,c.name),el("span",null,(c.members||[]).length+" voiture"+((c.members||[]).length>1?"s":"")+" · ≈ "+c.dist_km+" km"));b.append(ncFace(c),t);b.onclick=()=>ncOpen(c);w.append(b)})}
+    return w;
   }
   const ct=el("div","cvhead");ct.append(el("b",null,CV.name),el("span",null,CV.dest_name?"Vers "+CV.dest_name:"Pas encore de destination"));w.append(ct);
   const code=el("div","cvcode",CV.code);w.append(code,el("p","hint c","Code à partager à tes potes"));
@@ -3119,6 +3250,15 @@ function convoySection(){
       el("small",null,cvStat(u)));r.lastChild.dataset.cvu=u;w.append(r)}
   const cap=el("small","cvcap",(CV.members||[]).length+" / "+CV.max_members+" voitures"+(CV.max_members<20?" · Premium : jusqu'à 20 ›":""));
   if(CV.max_members<20){cap.style.cursor="pointer";cap.onclick=()=>openPay("Ton convoi est limité à 3 voitures. En Premium, emmène jusqu'à 20 voitures.")}w.append(cap);
+  if(cvLead()){
+    const pv=el("label","cvpub"),cb=el("input");cb.type="checkbox";cb.checked=!!CV.is_public;
+    const tx=el("span");tx.append(el("b",null,"Visible par les Blip autour"),el("small",null,"Ils voient le convoi à 500 m près et peuvent demander à entrer. Tu acceptes ou pas."));
+    pv.append(cb,tx);cb.onchange=()=>cvSetPublic(cb.checked);w.append(pv);
+    if(cvReqs.length){w.append(el("div","hsec","Demandes pour rejoindre"));
+      cvReqs.forEach(q=>{const r=el("div","hrow"),t=el("div","tx");t.append(el("b",null,q.pseudo),el("span",null,"veut rejoindre le convoi"));
+        const ok=el("button","hbtn p","Accepter"),no=el("button","hbtn","Refuser");ok.onclick=()=>cvAnswer(q,true);no.onclick=()=>cvAnswer(q,false);
+        r.append(avFill(el("div","av"),q.avatar,q.pseudo),t,ok,no);w.append(r)})}
+  }
   const bs=el("div","cvbtns"),sh=el("button","hbtn p wide","Inviter des potes");sh.onclick=cvShare;bs.append(sh);
   if(cvLead()){const m=el("button","hbtn","Point de regroupement");m.onclick=()=>cvSetPoint("meet");
     const d=el("button","hbtn","Envoyer ma destination");d.onclick=()=>cvSetPoint("dest");bs.append(m,d)}
@@ -3127,7 +3267,7 @@ function convoySection(){
   return w;
 }
 $("cvOpen").onclick=()=>openHub("convoi");
-setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt()}},2000);
+setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt();cvTrack();cvBeacon();cvReqPoll()}ncPoll()},2000);
 new MutationObserver(()=>{if(CV)cvBarTxt()}).observe($("hub"),{attributes:true,attributeFilter:["class"]});
 // ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
 let planMode="depart",planRes=null;
@@ -3248,7 +3388,7 @@ function renderHub(){
   $("hubTabs").classList.toggle("hide",cv||!user||!me||!!(user&&user.is_anonymous));
   [...$("hubTabs").children].forEach(x=>{const on=x.dataset.t===hubMode;x.classList.toggle("on",on);x.setAttribute("aria-selected",on)});
   const B=$("hubBody");B.innerHTML="";
-  if(cv){if(!user){B.append(el("p","hsec","Connecte-toi d'abord (bouton profil) pour rouler en convoi, c'est gratuit."));return}B.append(convoySection());return}
+  if(cv){B.append(convoySection());return}
   if(!user){B.append(el("p","hsec","Connecte-toi d'abord (bouton profil) pour avoir des amis et des messages."));return}
   if(!me){
     B.append(el("div","hsec","Choisis ton pseudo"),el("p",null,"3 à 20 caractères : lettres, chiffres, point, tiret, _. Tes potes l'utiliseront pour t'ajouter."));
@@ -3404,7 +3544,8 @@ function setMap(){page("Affichage de la carte",B=>{
     swRow("m","Zoom automatique","Dézoome quand tu roules vite","autoZoom"),
     swRow("m","Icônes des lieux","Banques, magasins, stations…","pois"),
     swRow("m","Trafic en temps réel","Ton trajet devient orange ou rouge là où ça bouchonne","traffic"),
-    swRow("m","Alertes de mes amis sur la carte","Prudence, danger, infos","friendPins")));
+    swRow("m","Alertes de mes amis sur la carte","Prudence, danger, infos","friendPins"),
+    swRow("m","Convois publics autour de moi","Position approximative, jamais exacte","nearCv",()=>{if(!cfg.nearCv)ncClear();else ncPoll(true)})));
   if(closedMine.size){const rb=el("span","val","Réafficher");B.append(group(sRow("m","Commerces que j'ai masqués",closedMine.size+" retiré"+(closedMine.size>1?"s":"")+" de ta carte comme fermés",rb,()=>{
     closedMine.clear();try{localStorage.removeItem("blip-closed")}catch(e){}applyClosed();toast("Tous réaffichés");setMap()})))}
   B.append(el("div","sl","Icône du véhicule"),seg("vehicle",Object.entries(VEH).map(([k,v])=>[k,v[0]])));
@@ -3455,7 +3596,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797689772";
+const APP_VER="1797690972";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
