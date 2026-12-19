@@ -1755,6 +1755,32 @@ async function nearest(cat){
   }
   return null;
 }
+// Voix : la reconnaissance vocale écorche les noms de villages (« maquigny » pour Macquigny,
+// « ma quiny »…). On interroge deux moteurs qui tolèrent les fautes, on garde le nom qui ressemble
+// le plus à ce qui a été dit, en préférant ce qui est près de toi, et on ne t'envoie jamais
+// à l'autre bout du pays sans le dire.
+function simil(a,b){a=norm(a).replace(/ /g,"");b=norm(b).replace(/ /g,"");if(!a||!b)return 0;if(a===b)return 1;
+  const bg=s=>{const m=new Map();for(let i=0;i<s.length-1;i++){const k=s.slice(i,i+2);m.set(k,(m.get(k)||0)+1)}return m};
+  const A=bg(a),B=bg(b);let n=0;A.forEach((c,k)=>{n+=Math.min(c,B.get(k)||0)});return 2*n/Math.max(1,a.length+b.length-2)}
+async function findPlace(q){
+  const at=`&lat=${pos[1].toFixed(4)}&lon=${pos[0].toFixed(4)}`,c=[];
+  const add=(ll,name,sub)=>{ll=[+ll[0],+ll[1]];if(name&&isFinite(ll[0])&&isFinite(ll[1]))c.push({ll,name,sub:sub||"",d:dist(pos,ll)})};
+  const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+  const tries=[q];const glued=q.replace(/ /g,"");if(glued!==q&&q.split(" ").length<=3)tries.push(glued);
+  await Promise.all(tries.map(async t=>{
+    const e=encodeURIComponent(t);
+    const [ph,fr]=await Promise.all([get("https://photon.komoot.io/api/?limit=5&lang=fr"+at+"&q="+e),get("https://data.geopf.fr/geocodage/search?limit=5"+at+"&q="+e)]);
+    if(ph)photonRows(ph).forEach(r=>add(r.ll,r.name,r.sub));
+    if(fr)(fr.features||[]).forEach(f=>{const p=f.properties||{};add(f.geometry&&f.geometry.coordinates||[],p.name||p.label,[p.postcode,p.city&&p.city!==p.name?p.city:""].filter(Boolean).join(" ")||p.context)});
+  }));
+  if(!c.some(x=>simil(q,x.name)>=.5)){try{const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
+    const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
+    j.forEach(r=>{const parts=String(r.display_name).split(", ");add([r.lon,r.lat],r.name||parts[0],parts.slice(1,3).join(", "))})}catch(e){}}
+  const near=d=>d<30000?1:d<150000?.9:d<600000?.6:.4;
+  let best=null,bs=0;
+  for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);const sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);if(sc>bs){bs=sc;best=x}}
+  return best&&bs>=.2?best:null;
+}
 async function command(raw){
   last="";
   const s=norm(raw);
@@ -1788,11 +1814,10 @@ async function command(raw){
     }else{
       card("Recherche…",q,false);
       try{
-        const vb=[pos[0]-1,pos[1]+1,pos[0]+1,pos[1]-1].join(",");
-        const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
-        if(!j.length){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : je ne trouve pas « "+q+" ». Précise peut-être la ville");return last}
-        const nm=j[0].name||String(j[0].display_name).split(", ")[0];
-        done=await setDest([+j[0].lon,+j[0].lat],nm);say("Point placé : "+nm);
+        const b=await findPlace(q);
+        if(!b){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : je ne trouve pas « "+q+" ». Précise peut-être la ville");return last}
+        done=await setDest(b.ll,b.name);
+        say("Point placé : "+b.name+(b.d>150000?", "+(b.sub||"")+", à "+Math.round(b.d/1000)+" kilomètres. Vérifie que c'est le bon endroit":""));
       }catch(e){toast("Recherche indisponible");say("Erreur : recherche indisponible");return last}
     }
   }
@@ -2990,7 +3015,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797670420";
+const APP_VER="1797677399";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});

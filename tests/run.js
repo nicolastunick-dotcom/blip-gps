@@ -15,6 +15,9 @@ const BASE = `http://localhost:${PORT}/`;
 const FAKE_SB = fs.readFileSync(path.join(__dirname, "fake-supabase.mjs"), "utf8");
 const OSRM = fs.readFileSync(path.join(__dirname, "fixtures/osrm-guise.json"), "utf8");
 const START = { latitude: 49.8986, longitude: 3.6296 }; // Guise
+// Ce que renvoient les moteurs quand la voix entend « maquigny » : un faux ami loin, et le vrai village (Macquigny, à 8 km de Guise).
+const PHOTON_FAR = JSON.stringify({ features: [{ geometry: { coordinates: [5.15, 46.27] }, properties: { name: "Le Quiny", city: "Saint-Jean-sur-Reyssouze", postcode: "01560", country: "France" } }] });
+const GEOPF = JSON.stringify({ features: [{ geometry: { coordinates: [3.5486, 49.8892] }, properties: { name: "Macquigny", postcode: "02120", city: "Macquigny", label: "Macquigny" } }] });
 const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".txt": "text/plain" };
@@ -50,7 +53,8 @@ async function open(ctx, opts = {}) {
     if (/supabase-js/.test(u)) return r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: opts.sb ? FAKE_SB.replace('let U = JSON.parse(localStorage.getItem("fake-user") || "null")', opts.sb === "guest" ? "let U = null" : 'let U = JSON.parse(localStorage.getItem("fake-user") || "null")') : "throw 0" });
     if (u.startsWith(BASE)) return r.continue();
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
-    if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: PHOTON });
+    if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
+    if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
     return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
   });
@@ -246,6 +250,18 @@ function along(c, d) {
     check(/Vers Mairie de Guise/.test(await txt(p, "#cvTxt")), "le convoi n'a pas été créé avec la destination");
     const c = await p.evaluate(() => JSON.parse(localStorage.getItem("fakedb")).convoys[0]);
     check(c && c.dest_lng != null, "destination absente du convoi");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Voix : « maquigny » mal prononcé → Macquigny, pas un village à 500 km", async () => {
+    const ctx = await newCtx(); const p = await open(ctx);
+    for (const said of ["maquigny", "ma quiny"]) {
+      await p.fill("#q", said); await p.press("#q", "Enter");
+      await p.waitForFunction(() => /Macquigny|Introuvable|Quiny/.test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), null, { timeout: 6000 }).catch(() => {});
+      const t = (await txt(p, "#ct")) + " " + (await txt(p, "#cs"));
+      check(/Macquigny/i.test(t), `« ${said} » donne : ${t}`);
+    }
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
   });
