@@ -36,9 +36,11 @@
 - Bug TOTP corrigé : la clé en attente est gardée au rechargement (avant, chaque rechargement en créait une nouvelle).
 - Lucia : destinations lointaines (ex. Amsterdam). Lieu introuvable mais ville connue → centre-ville, et elle le dit. « Quartier rouge » n'existe pas sur la carte (c'est « de Wallen » / « red light district »).
 - Code rangé par 3 agents : sommaire du JS, CSS raccourci (693 → 508 lignes, rendu identique), tests en sections avec helpers, README réécrit. Skill `ponytail` installé.
-- 31/31 tests.
+- **Talkie-walkie des convois** : bouton 🎙️ dans la barre du convoi. Message vocal de 15 s maximum envoyé sur le canal privé du convoi (réservé aux membres par les règles Supabase déjà en place), sans aucun stockage. La musique baisse pendant la lecture (mode audio « transient »). Pas encore testé sur un vrai iPhone.
+- 32/32 tests.
 
 ## À faire / en attente
+- Nicolas : tester le talkie à deux iPhones (le son arrive-t-il, la musique baisse-t-elle, message pas « trop long » à 15 s).
 - Nicolas : activer le code admin sur iPhone (supprimer les anciennes entrées « Blip » dans Mots de passe), tester le panneau, le tuto et Lucia vers une ville lointaine.
 - Plus tard : nom de domaine, Stripe, app native (Capacitor) quand les convois ont du monde, km côté serveur pour un classement, cadres de récompense visibles par les amis.
 - Conseil : arrêter d'empiler des fonctions, faire tester à de vrais utilisateurs (5 potes en convoi).

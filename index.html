@@ -444,6 +444,7 @@ button.sr{transition:background .15s}button.sr:active{background-color:var(--sf3
 
 /* Barre convoi : discrète, et jamais par-dessus la recherche */
 #cvBar button.x{background:var(--sf3);border:0}
+#cvBar #cvTalk.on{background:#e5484d;color:#fff}
 #res:not(.hide)~#cvBar{display:none!important}
 /* Divers : marqueur police, boutons du convoi, champs, toast, attribution carte, simulation */
 .mk.police i{background:linear-gradient(135deg,#2f5fd0,#1b3a8f);color:#fff;animation:none;padding:4px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45),0 0 14px #2f5fd0}
@@ -657,7 +658,7 @@ body.sim #simTag{display:flex}
   <div class="plans"><button id="payM" type="button"><b>4,99 €</b><span>par mois</span></button><button id="payY" class="best" type="button"><em>−35 %</em><b>39 €</b><span>par an · 3,25 €/mois</span></button></div>
   <p class="fine">Sans engagement, résiliable à tout moment. Paiement sécurisé par Stripe. <a href="legal.html#cgv" target="_blank" rel="noopener">Conditions</a></p>
 </div></div>
-<div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
+<div id="cvBar" class="ui glass hide"><i></i><span id="cvTxt">Convoi</span><button id="cvAct" class="hide" type="button">Y aller</button><button id="cvTalk" class="x" type="button" aria-label="Talkie : parler au convoi">🎙️</button><button id="cvOpen" class="x" type="button">Convoi</button></div>
 <div id="hub" class="ui glass hide">
   <h3><button id="hubBack" class="icb bk hide" type="button" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><span id="hubTitle">Amis</span><button id="hubClose" class="icb" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></h3>
   <div id="hubTabs" class="seg" role="tablist"><button data-t="amis" type="button" role="tab">Amis</button><button data-t="msg" type="button" role="tab">Messages<span id="msgCnt" class="hide"></span></button></div>
@@ -3119,6 +3120,7 @@ async function cvOpen(id,quiet){
       const ll=[+p.ll[0],+p.ll[1]];if(!isFinite(ll[0])||!isFinite(ll[1]))return;
       cvPos[p.u]={ll,spd:+p.s||0,t:Date.now()};if(!cvNames[p.u])cvRoster();cvDraw()})
     .on("broadcast",{event:"bye"},({payload:p})=>{if(p&&cvPos[p.u]){delete cvPos[p.u];cvDraw()}})
+    .on("broadcast",{event:"talk"},({payload:p})=>tkPlay(p))
     .subscribe(s=>{if(s==="SUBSCRIBED")cvSend(true)});
   cvDbChan=sb.channel("cvdb-"+id)
     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"convoys",filter:"id=eq."+id},p=>cvOnUpdate(p.new))
@@ -3199,7 +3201,37 @@ function cvDraw(){
       if(cfg.voice&&!agentOn)speak(who+" décroché du convoi")}
   }
 }
+// ---------- Talkie-walkie du convoi ----------
+// shortcut: message vocal court (15 s) envoyé sur le canal privé du convoi, ni direct ni stockage ; passer à un serveur audio (LiveKit) pour du vrai direct.
+// La lecture passe par le mode audio « transient » de Lucia : la musique baisse au lieu de se couper.
+let tkRec=null,tkT=0,tkQ=Promise.resolve();
+async function tkToggle(){
+  if(tkRec)return tkRec.stop();
+  if(!cvChan||!window.MediaRecorder||!navigator.mediaDevices)return toast("Talkie indisponible sur ce téléphone");
+  if(agentOn)return toast("Coupe Lucia avant de parler au convoi");
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast("Micro refusé : autorise-le dans les réglages")}
+  micN++;audioMode();
+  const r=new MediaRecorder(st,{audioBitsPerSecond:24000}),ch=[];tkRec=r;$("cvTalk").classList.add("on");toast("🎙️ Parle… touche encore pour envoyer");
+  r.ondataavailable=e=>ch.push(e.data);
+  r.onstop=async()=>{clearTimeout(tkT);tkRec=null;$("cvTalk").classList.remove("on");st.getTracks().forEach(t=>t.stop());micN=Math.max(0,micN-1);setTimeout(audioMode,150);
+    const b=new Blob(ch,{type:r.mimeType});
+    if(b.size<500)return toast("Message trop court");
+    if(b.size>150000)return toast("Message trop long"); // limite de taille d'un message temps réel Supabase
+    const a=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)});
+    if(!cvChan||!user)return;
+    cvChan.send({type:"broadcast",event:"talk",payload:{u:user.id,a}});toast("📻 Envoyé au convoi")};
+  r.start();tkT=setTimeout(()=>r.state==="recording"&&r.stop(),15000);
+}
+function tkPlay(p){
+  if(!p||typeof p.a!=="string"||p.a.length>210000||!/^data:audio\/[\w.+-]+(;[^,;]*)*;base64,/.test(p.a)||!CV?.members?.includes(p.u))return;
+  tkQ=tkQ.then(()=>new Promise(ok=>{const a=new Audio(p.a);
+    // lecteur refermé après : sinon Blip reste « lecteur en cours » et la musique ne remonte pas (cf. beep)
+    const done=()=>{a.onended=a.onerror=null;a.removeAttribute("src");a.load();ok()};a.onended=a.onerror=done;
+    toast("📻 "+cvName(p.u));
+    a.play().catch(()=>{toast("📻 "+cvName(p.u)+" : touche l'écran pour écouter");document.addEventListener("pointerdown",()=>a.play().catch(done),{once:true});setTimeout(done,60000)})}));
+}
 async function cvClose(){
+  if(tkRec)tkRec.stop();
   cvEnd();
   if(cvChan&&user){try{cvChan.send({type:"broadcast",event:"bye",payload:{u:user.id}})}catch(e){}}
   if(cvChan){sb.removeChannel(cvChan);cvChan=null}if(cvDbChan){sb.removeChannel(cvDbChan);cvDbChan=null}
@@ -3403,6 +3435,7 @@ function convoySection(){
   return w;
 }
 $("cvOpen").onclick=()=>openHub("convoi");
+$("cvTalk").onclick=tkToggle;
 setInterval(()=>{if(CV){cvSend();cvDraw();cvBarTxt();cvTrack();cvBeacon();cvReqPoll()}ncPoll()},2000);
 new MutationObserver(()=>{if(CV)cvBarTxt()}).observe($("hub"),{attributes:true,attributeFilter:["class"]});
 // ---------- Planifier : partir à / arriver à, avec le trafic prévu ----------
@@ -3745,7 +3778,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797709400";
+const APP_VER="1797711094";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
