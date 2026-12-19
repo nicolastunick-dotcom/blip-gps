@@ -26,16 +26,17 @@
 - Photo de profil : avatars générés ou photo importée (bug corrigé : droit UPDATE sur la colonne `avatar`).
 - Recherche de lieux : relais Overpass (plusieurs miroirs) + secours Nominatim si Overpass tombe.
 - Story de fin de sortie (canvas 1080×1920) : tracé réel en perspective, stats, avatars, « Roulé avec Blip » en grand.
+- Carte néon par défaut (Jour / Satellite / Auto en option). Migration unique `blip-map2` : les anciens « Auto » passent en Néon.
+- Accueil 1re ouverture : bulle au centre (Continuer / Passer) puis tuto en 10 bulles qui éclairent chaque bouton (`TOUR` dans index.html, `#tour`). « Revoir le tuto » dans Paramètres > Compte.
 - Splash : logo qui s'ouvre, route néon dessinée en canvas (marche sur iPhone), la flèche roule puis l'écran s'ouvre en deux sur la carte.
 
-## Dernière session (19/12/2026)
-- Splash refait pour iPhone : route en canvas (l'ancienne 3D CSS était invisible sur Safari iOS).
-- Bug de la bande rose en haut à la sortie du splash : le splash prenait la classe `.go` du bouton « Go » de l'app. Renommée en `spx`.
-- 26/26 tests OK. Commit `50f7bd9`.
-- Création de ce fichier HANDOFF.md + règle dans le skill Blip (lire au début, mettre à jour à la fin).
+## Dernière session (19/12/2026, 2e)
+- Splash validé par Nicolas sur iPhone.
+- Carte néon par défaut (commit `7d938af`).
+- Nouvel accueil + tuto en bulles (recherche, micro Lucia, menu, signaler, convoi, amis, lieux, style de carte, compte, recentrer). Le menu reste ouvert pendant le tuto.
+- 27/27 tests (le test « Voix : lieux » est lent et échoue parfois au hasard : le relancer seul).
 
 ## À faire / en attente
-- Nicolas doit tester le nouveau splash sur iPhone.
-- Proposition en attente de sa réponse : mettre la carte néon (sombre) par défaut, garder la carte claire en option — la carte beige actuelle jure avec l'univers néon.
+- Nicolas doit tester le tuto sur iPhone : vider les données du site ou Paramètres > Revoir le tuto.
 - Plus tard : nom de domaine, Stripe, app native (Capacitor) quand les convois ont du monde, km côté serveur pour un classement, cadres de récompense visibles par les amis.
-- Conseil : arrêter d'empiler des fonctions, faire tester à de vrais utilisateurs (5 potes en convoi).
+- Conseil : arrêter d'empiler des fonctions, faire tester à de vrais utilisateurs (5 potes en convoi). Le tuto était la dernière brique avant ça.
