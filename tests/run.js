@@ -134,6 +134,22 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Guidage : on peut déplacer la carte, puis Recentrer", async () => {
+    const ctx = await newCtx(); const p = await open(ctx);
+    await searchAndPick(p); await p.locator("#bGo").waitFor({ state: "visible", timeout: 6000 }); await p.click("#bGo");
+    const coords = JSON.parse(OSRM).routes[0].geometry.coordinates;
+    for (let d = 20; d <= 100; d += 20) { const q = along(coords, d); await ctx.setGeolocation({ latitude: q[1], longitude: q[0], accuracy: 5 }); await p.waitForTimeout(300); }
+    check(!(await p.locator("#bRec").isVisible()), "Recentrer visible alors qu'on suit déjà");
+    await p.mouse.move(195, 420); await p.mouse.down();
+    for (let i = 1; i <= 12; i++) { await p.mouse.move(195, 420 + i * 15); await p.waitForTimeout(30); }
+    await p.mouse.up(); await p.waitForTimeout(400);
+    check(await p.locator("#bRec").isVisible(), "la carte reste collée à la position en guidage (pas de Recentrer)");
+    await p.click("#bRec"); await p.waitForTimeout(300);
+    check(!(await p.locator("#bRec").isVisible()), "Recentrer ne recentre pas");
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
   await test("Sortie de route → recalcul en moins de 2 s", async () => {
     const ctx = await newCtx(); const p = await open(ctx);
     await searchAndPick(p); await p.locator("#bGo").waitFor({ state: "visible" }); await p.click("#bGo"); await p.waitForTimeout(600);
