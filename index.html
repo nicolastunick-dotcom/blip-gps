@@ -2021,7 +2021,10 @@ function tripText(){
   return p.join(" ");
 }
 let agentGen=0;
-function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.18);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.2)}catch(e){}}
+// Bip court. Le lecteur est refermé juste après : un lecteur resté ouvert faisait de Blip le
+// « lecteur en cours » de l'iPhone (centre de contrôle) et empêchait la musique de reprendre.
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.18);o.connect(g).connect(a.destination);
+  const shut=()=>{try{a.close()}catch(e){}};o.onended=shut;setTimeout(shut,800);o.start();o.stop(a.currentTime+.2)}catch(e){}}
 async function startAgent(first){
   const g=++agentGen;
   $("bMic").classList.add("on");toast("Connexion à Lucia…");
@@ -3027,7 +3030,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797678346";
+const APP_VER="1797678790";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
