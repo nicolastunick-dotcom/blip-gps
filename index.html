@@ -1787,9 +1787,41 @@ const CATS=[
   {w:["bar"],q:'["amenity"~"^(bar|pub)$"]',n:"bar"},
   {w:["poste"],q:'["amenity"="post_office"]',n:"bureau de poste"},
   {w:["medecin","docteur"],q:'["amenity"="doctors"]',n:"médecin"},
-  {w:["tabac"],q:'["shop"="tobacco"]',n:"tabac"}
+  {w:["tabac"],q:'["shop"="tobacco"]',n:"tabac"},
+  {w:["garage","garagiste","mecanicien","mecano","reparer ma voiture"],q:'["shop"~"^(car_repair|tyres|car)$"]',n:"garage"},
+  {w:["pneu","pneus"],q:'["shop"~"^(tyres|car_repair)$"]',n:"garage pneus"},
+  {w:["controle technique"],q:'["amenity"="vehicle_inspection"]',n:"contrôle technique"},
+  {w:["lavage","laver la voiture","station de lavage"],q:'["amenity"="car_wash"]',n:"station de lavage"},
+  {w:["recharge","borne","bornes","superchargeur"],q:'["amenity"="charging_station"]',n:"borne de recharge"},
+  {w:["coiffeur","coiffeuse","coiffure","barbier","salon de coiffure"],q:'["shop"="hairdresser"]',n:"coiffeur"},
+  {w:["esthetique","estheticienne","onglerie","manucure"],q:'["shop"="beauty"]',n:"institut de beauté"},
+  {w:["boucherie","boucher"],q:'["shop"="butcher"]',n:"boucherie"},
+  {w:["fleuriste","fleurs"],q:'["shop"="florist"]',n:"fleuriste"},
+  {w:["opticien","lunettes"],q:'["shop"="optician"]',n:"opticien"},
+  {w:["dentiste"],q:'["amenity"="dentist"]',n:"dentiste"},
+  {w:["veterinaire","veto"],q:'["amenity"="veterinary"]',n:"vétérinaire"},
+  {w:["laverie"],q:'["shop"="laundry"]',n:"laverie"},
+  {w:["bricolage","quincaillerie"],q:'["shop"~"^(doityourself|hardware)$"]',n:"magasin de bricolage"},
+  {w:["mairie"],q:'["amenity"="townhall"]',n:"mairie"},
+  {w:["gare"],q:'["railway"="station"]',n:"gare"},
+  {w:["hotel"],q:'["tourism"="hotel"]',n:"hôtel"},
+  {w:["cinema"],q:'["amenity"="cinema"]',n:"cinéma"},
+  {w:["kebab","fast food","mcdo","burger"],q:'["amenity"="fast_food"]',n:"fast-food"},
+  {w:["toilettes","wc"],q:'["amenity"="toilets"]',n:"toilettes"},
+  {w:["salle de sport","fitness"],q:'["leisure"="fitness_centre"]',n:"salle de sport"}
 ];
-const FILL=new Set("ok bon alors dis hey mets met mettre moi nous un une le la les l point points pour vers a au aux place pose ajoute vas y veux voudrais trouve trouver cherche emmene emmener amene amener ramene ramener ramenes emmenes ramenez emmenez guide conduis va aller je veux voudrais on direction destination itineraire jusqu lance go de du des s il te plait stp svp".split(" "));
+// Enseignes connues : le micro écorche les noms (« nauroto » pour Norauto) ; on retrouve la plus ressemblante.
+const BRANDS="Norauto,Feu Vert,Speedy,Midas,Point S,Euromaster,Vulco,Carglass,Dekra,Autosur,Securitest,Tchip,Franck Provost,Jean Louis David,Saint Algue,Dessange,Leclerc,Intermarché,Auchan,Lidl,Aldi,Super U,Hyper U,Carrefour,Carrefour Market,Carrefour Contact,Casino,Netto,Leader Price,Match,Cora,Monoprix,Franprix,Grand Frais,Picard,Biocoop,Action,Gifi,Noz,Stokomani,La Foir'Fouille,Centrakor,Decathlon,Intersport,Go Sport,Kiabi,Celio,Jules,Gemo,Chaussea,La Halle,Primark,Zara,H&M,McDonald's,Burger King,KFC,Quick,O'Tacos,Subway,Domino's,Pizza Hut,Buffalo Grill,Courtepaille,Flunch,Del Arte,Hippopotamus,Leroy Merlin,Castorama,Brico Dépôt,Bricomarché,Mr Bricolage,Weldom,Point P,Darty,Boulanger,Fnac,Cultura,Maisons du Monde,Ikea,Conforama,But,Jardiland,Truffaut,Gamm Vert,Maxi Zoo,Animalis,Total,TotalEnergies,Esso,BP,Avia,Shell,Crédit Agricole,Crédit Mutuel,Caisse d'Épargne,BNP Paribas,Société Générale,LCL,La Banque Postale,CIC,La Poste,Optic 2000,Afflelou,Krys,Atol,Basic Fit,Fitness Park,Orange,SFR,Bouygues Telecom,Free,Kiloutou,Ibis,Campanile,B&B Hotel,Formule 1".split(",");
+function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);let r=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){let p=r[0];r[0]=i;for(let j=1;j<=n;j++){const t=r[j];r[j]=Math.min(r[j]+1,r[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return r[n]}
+function fixBrand(q){const k=norm(q).replace(/ /g,"");if(k.length<3||q.split(" ").length>3)return null;let best=null,bs=0;
+  const sk=x=>x.replace(/[aeiouy]/g,"").replace(/(.)\1+/g,"$1");
+  for(const b of BRANDS){const t=norm(b).replace(/ /g,"");let s=Math.max(simil(k,t),1-lev(k,t)/Math.max(k.length,t.length));
+    // mêmes consonnes dans le même ordre (« nauroto » / Norauto) : la prononciation est la même
+    if(s<.75&&sk(k).length>=3&&sk(k)===sk(t)&&Math.abs(k.length-t.length)<=2)s=.75;
+    if(s>bs){bs=s;best=b}}
+  return bs>=.75&&best?best:null}
+const FILL=new Set("ok bon alors dis hey mets met mettre moi nous un une le la les l point points pour vers a au aux place pose ajoute vas y veux voudrais chez trouve trouver cherche emmene emmener amene amener ramene ramener ramenes emmenes ramenez emmenez guide conduis va aller je veux voudrais on direction destination itineraire jusqu lance go de du des s il te plait stp svp".split(" "));
 const FUELS={any:["Peu importe",null],e10:["SP95-E10","fuel:e10"],sp98:["SP98","fuel:octane_98"],sp95:["SP95","fuel:octane_95"],diesel:["Gazole","fuel:diesel"],e85:["E85 (bioéthanol)","fuel:e85"],gpl:["GPL","fuel:lpg"]};
 // Un lieu précis par son nom (« Café de Paris », « Bar de la Mairie ») autour de toi, toutes
 // catégories confondues : sinon « café » ferait partir vers le café le plus proche.
@@ -1879,8 +1911,9 @@ async function command(raw,onlyDest){
     const pv=s.match(/\b(?:previens|previens|envoie a|dis a|alerte)\s+(.+?)(?:\s+(?:que|qu|qu'il|parce)\b|$)/);
     const r=await report(k,raw,pv?pv[1]:"");toast(r);say(r);return last}
   let w=s.split(" ");while(w.length>1&&FILL.has(w[0]))w.shift();
-  const q=w.join(" ");
+  let q=w.join(" ");
   let done=null;
+  {const br=!findFav(q)&&!CATS.some(c=>c.w.some(x=>(" "+q+" ").includes(" "+x+" ")))&&fixBrand(q);if(br&&norm(br)!==q)q=norm(br)}
   const f=findFav(q);
   if(f){done=await setDest(f.ll,f.name);say("Point placé : "+f.name)}
   else{
@@ -3129,7 +3162,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797682634";
+const APP_VER="1797682934";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

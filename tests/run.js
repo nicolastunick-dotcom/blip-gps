@@ -27,6 +27,8 @@ const OVP_CARREFOUR_FUEL = JSON.stringify({ elements: [{ type: "node", lat: 49.9
 const OVP_CARREFOUR = JSON.stringify({ elements: [{ type: "way", center: { lat: 49.8990, lon: 3.6310 }, tags: { highway: "residential", name: "Rue du Carrefour" } }, { type: "node", lat: 49.9065, lon: 3.6410, tags: { shop: "supermarket", brand: "Carrefour Market", name: "Carrefour Market" } }, JSON.parse(OVP_CARREFOUR_FUEL).elements[0]] });
 // Lieux-dits autour de Guise (pour la voix qui écorche les petits noms)
 const OVP_PLACES = JSON.stringify({ elements: [{ type: "node", lat: 49.9205, lon: 3.6012, tags: { place: "hamlet", name: "Haudreville" } }, { type: "node", lat: 49.885, lon: 3.66, tags: { place: "locality", name: "La Bussière" } }] });
+const OVP_COIFF = JSON.stringify({ elements: [{ type: "node", lat: 49.8995, lon: 3.6280, tags: { shop: "hairdresser", name: "Tchip Coiffure" } }] });
+const OVP_NORAUTO = JSON.stringify({ elements: [{ type: "node", lat: 49.8800, lon: 3.6500, tags: { shop: "car_repair", brand: "Norauto", name: "Norauto" } }] });
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".txt": "text/plain" };
 
@@ -63,7 +65,7 @@ async function open(ctx, opts = {}) {
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
-    if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /"place"~/.test(q) ? OVP_PLACES : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
+    if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /"place"~/.test(q) ? OVP_PLACES : /hairdresser/.test(q) ? OVP_COIFF : /"name"~"n\[/.test(q) ? OVP_NORAUTO : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
     return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
   });
@@ -295,8 +297,8 @@ function along(c, d) {
     await ctx.close();
   });
 
-  await test("Voix : un lieu par son nom (Café de Paris, Carrefour, station Carrefour), pas « le café le plus proche »", async () => {
-    for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
+  await test("Voix : lieux par nom, enseigne écorchée ou type (Café de Paris, Carrefour, Norauto, coiffeur, lieu-dit)", async () => {
+    for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi chez nauroto", /Norauto/i], ["je veux aller chez le coiffeur", /Tchip/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
       const ctx = await newCtx(); const p = await open(ctx, { ovp: true, said });
       await p.click("#bMic");
       await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 8000 }).catch(() => {});
