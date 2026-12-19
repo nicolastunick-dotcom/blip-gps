@@ -120,15 +120,16 @@ main{min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:20px
     <input id="lEmail" type="email" placeholder="E-mail" autocomplete="username" required>
     <input id="lPass" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
     <button class="btn p w" type="submit">Se connecter</button><div class="err" id="lErr"></div></form>
-  <form id="gCode" class="hide"><h1>Code de sécurité</h1><p>Ouvre ton app de codes (Mots de passe, Google Authenticator…) et tape le code Blip à 6 chiffres.</p>
-    <input id="cCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required>
+  <form id="gCode" class="hide" autocomplete="off"><h1>Code de sécurité</h1><p>Ouvre ton app de codes (Mots de passe, Google Authenticator…) et tape le code Blip à 6 chiffres.</p>
+    <input id="cOtp" name="otp" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Code à 6 chiffres" required>
     <button class="btn p w" type="submit">Entrer</button><div class="err" id="cErr"></div></form>
-  <form id="gEnroll" class="hide"><h1>Protège ton admin</h1><p>Une seule fois : ajoute Blip à ton app de codes. Ensuite, il faudra ton mot de passe <b>et</b> un code de ton téléphone.</p>
+  <form id="gEnroll" class="hide" autocomplete="off"><h1>Protège ton admin</h1><p>Une seule fois : ajoute Blip à ton app de codes. Ensuite, il faudra ton mot de passe <b>et</b> un code de ton téléphone.</p>
     <a class="btn w" id="eLink" href="#" style="margin-bottom:12px">Ajouter sur cet iPhone</a>
     <img class="qr" id="eQr" alt="QR code à scanner">
     <p style="margin:0 0 6px;font-size:12.5px">Ou entre cette clé à la main :</p><div class="sec" id="eSec"></div>
-    <input id="eCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required>
-    <button class="btn p w" type="submit">Valider le code</button><div class="err" id="eErr"></div></form>
+    <input id="eOtp" name="otp" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Code à 6 chiffres" required>
+    <button class="btn p w" type="submit">Valider le code</button><div class="err" id="eErr"></div>
+    <button class="lnk" id="eNew" type="button" style="display:block;margin:10px auto 0">Recommencer avec une nouvelle clé</button></form>
   <div id="gDenied" class="hide"><h1>Accès refusé</h1><p>Ce compte n'a pas accès à l'administration.</p></div>
   <a class="lnk" href="./">← Retour à Blip</a>
 </div></div>

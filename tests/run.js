@@ -404,9 +404,12 @@ function along(c, d) {
     // sans le code, le serveur refuse
     const r = await p.evaluate(async () => { const m = await import("./vendor/supabase-js-2.120.0.mjs"); return (await m.createClient().rpc("admin_stats")).error?.message; });
     check(r === "double verification requise", "le serveur répond sans le code : " + r);
-    await p.fill("#eCode", "000000"); await p.click("#gEnroll button[type=submit]"); await p.waitForTimeout(300);
+    // la page se recharge (retour de l'app Mots de passe) : la clé doit rester la même
+    const k1 = await txt(p, "#eSec"); await p.reload(); await p.waitForTimeout(600);
+    check((await txt(p, "#eSec")) === k1, "la clé change quand la page se recharge");
+    await p.fill("#eOtp", "000000"); await p.click("#gEnroll button[type=submit]"); await p.waitForTimeout(300);
     check(/incorrect/i.test(await txt(p, "#eErr")), "un mauvais code passe");
-    await p.fill("#eCode", "123456"); await p.click("#gEnroll button[type=submit]");
+    await p.fill("#eOtp", "123456"); await p.click("#gEnroll button[type=submit]");
     await p.locator("#app").waitFor({ state: "visible", timeout: 3000 });
     await p.waitForTimeout(800);
     check((await p.locator(".kpi").count()) === 4, "les chiffres clés ne s'affichent pas");

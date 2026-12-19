@@ -49,7 +49,7 @@ async function boot() {
   if (aal?.currentLevel === "aal2") return start();
   const { data: fl } = await sb.auth.mfa.listFactors();
   const f = (fl?.totp || []).find((x) => x.status === "verified");
-  if (f) { factorId = f.id; show("gCode"); $("cCode").value = ""; return setTimeout(() => $("cCode").focus(), 50); }
+  if (f) { factorId = f.id; show("gCode"); $("cOtp").value = ""; return setTimeout(() => $("cOtp").focus(), 50); }
   enroll(fl);
 }
 let factorId = null;
@@ -62,22 +62,38 @@ $("gLogin").onsubmit = async (e) => {
 };
 $("gCode").onsubmit = async (e) => {
   e.preventDefault(); $("cErr").textContent = "";
-  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: $("cCode").value.trim() });
-  if (error) { $("cCode").value = ""; return ($("cErr").textContent = frErr(error)); }
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: $("cOtp").value.replace(/\D/g, "") });
+  if (error) { $("cOtp").value = ""; return ($("cErr").textContent = frErr(error)); }
   boot();
 };
-async function enroll(fl) {
-  for (const f of fl?.all || []) if (f.status !== "verified") await sb.auth.mfa.unenroll({ factorId: f.id });
-  const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Blip admin", issuer: "Blip" });
+// La clé reste la même tant qu'elle n'est pas validée : sur iPhone, la page se recharge souvent
+// en revenant de l'app Mots de passe, et une nouvelle clé rendrait faux le code déjà enregistré.
+const PEND = "blip-admin-enroll";
+async function enroll(fl, fresh) {
+  let p = null; try { p = JSON.parse(localStorage.getItem(PEND) || "null"); } catch (e) {}
+  const unv = (fl?.all || []).filter((f) => f.status !== "verified");
+  if (!fresh && p && unv.some((f) => f.id === p.id)) {
+    for (const f of unv) if (f.id !== p.id) await sb.auth.mfa.unenroll({ factorId: f.id });
+    return showEnroll(p);
+  }
+  for (const f of unv) await sb.auth.mfa.unenroll({ factorId: f.id });
+  localStorage.removeItem(PEND);
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Blip admin " + new Date().toISOString().slice(0, 16), issuer: "Blip" });
   if (error) { show("gEnroll"); return ($("eErr").textContent = frErr(error)); }
-  factorId = data.id; $("eQr").src = data.totp.qr_code; $("eSec").textContent = data.totp.secret; $("eLink").href = data.totp.uri;
+  p = { id: data.id, qr: data.totp.qr_code, secret: data.totp.secret, uri: data.totp.uri };
+  localStorage.setItem(PEND, JSON.stringify(p));
+  showEnroll(p);
+}
+function showEnroll(p) {
+  factorId = p.id; $("eQr").src = p.qr; $("eSec").textContent = p.secret; $("eLink").href = p.uri; $("eOtp").value = "";
   show("gEnroll");
 }
+$("eNew").onclick = async () => { if (!confirm("Créer une nouvelle clé ? Supprime l'ancienne entrée « Blip » de ton app de codes ensuite.")) return; const { data: fl } = await sb.auth.mfa.listFactors(); enroll(fl, true); };
 $("gEnroll").onsubmit = async (e) => {
   e.preventDefault(); $("eErr").textContent = "";
-  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: $("eCode").value.trim() });
-  if (error) { $("eCode").value = ""; return ($("eErr").textContent = frErr(error)); }
-  toast("Admin protégé ✔"); boot();
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: $("eOtp").value.replace(/\D/g, "") });
+  if (error) { $("eOtp").value = ""; return ($("eErr").textContent = frErr(error)); }
+  localStorage.removeItem(PEND); toast("Admin protégé ✔"); boot();
 };
 
 // ---------- Navigation ----------
