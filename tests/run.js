@@ -18,6 +18,13 @@ const START = { latitude: 49.8986, longitude: 3.6296 }; // Guise
 // Ce que renvoient les moteurs quand la voix entend « maquigny » : un faux ami loin, et le vrai village (Macquigny, à 8 km de Guise).
 const PHOTON_FAR = JSON.stringify({ features: [{ geometry: { coordinates: [5.15, 46.27] }, properties: { name: "Le Quiny", city: "Saint-Jean-sur-Reyssouze", postcode: "01560", country: "France" } }] });
 const GEOPF = JSON.stringify({ features: [{ geometry: { coordinates: [3.5486, 49.8892] }, properties: { name: "Macquigny", postcode: "02120", city: "Macquigny", label: "Macquigny" } }] });
+// Destinations lointaines : la carte connaît « de Wallen » (le quartier rouge) et la ville d'Amsterdam,
+// mais aucun lieu ne s'appelle « quartier rouge ». Près de Guise, une « Rue Rouge » sert de faux ami.
+const photonAms = (q) => JSON.stringify({ features: [
+  ...(/red light|wallen/.test(q) ? [{ geometry: { coordinates: [4.8986, 52.3731] }, properties: { name: "de Wallen", city: "Amsterdam", country: "Pays-Bas", osm_value: "neighbourhood" } }] : []),
+  ...(q === "amsterdam" ? [{ geometry: { coordinates: [4.8936, 52.3729] }, properties: { name: "Amsterdam", country: "Pays-Bas", osm_value: "city" } }] : []),
+  ...(/quartier|rouge/.test(q) ? [{ geometry: { coordinates: [3.64, 49.90] }, properties: { name: "Rue Rouge", city: "Guise", postcode: "02120", country: "France" } }] : []),
+] });
 const PHOTON = JSON.stringify({ features: [{ geometry: { coordinates: [3.645, 49.906] }, properties: { name: "Mairie de Guise", city: "Guise", postcode: "02120", country: "France" } }] });
 // Overpass : le Café de Paris (par son nom), et un autre café plus près (catégorie « café »)
 const OVP_PARK = JSON.stringify({ elements: [{ type: "node", lat: 49.9002, lon: 3.6280, tags: { amenity: "parking", fee: "no", capacity: "40", name: "Parking de la Place" } }, { type: "node", lat: 49.8970, lon: 3.6330, tags: { amenity: "parking", fee: "yes", name: "Parking du Château" } }] });
@@ -66,7 +73,8 @@ async function open(ctx, opts = {}) {
     if (u.startsWith(BASE)) return r.continue();
     if (/valhalla/.test(u)) { const v = JSON.parse(OSRM); v.routes = v.routes.slice(0, 1); v.routes[0].duration *= 1.3; return opts.valDown ? r.abort() : r.fulfill({ contentType: "application/json", body: JSON.stringify(v) }); }
     if (/project-osrm/.test(u)) return opts.osrmDown ? r.abort() : r.fulfill({ contentType: "application/json", body: OSRM });
-    if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
+    if (/photon\.komoot/.test(u)) { const q = decodeURIComponent((u.match(/[?&]q=([^&]*)/) || [])[1] || "").toLowerCase();
+      return r.fulfill({ contentType: "application/json", body: /amsterdam|wallen|quartier|red light/.test(q) ? photonAms(q) : /q=ma/.test(u) ? PHOTON_FAR : PHOTON }); }
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
     if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /amenity"="parking/.test(q) ? OVP_PARK : /"place"~/.test(q) ? OVP_PLACES : /hairdresser/.test(q) ? OVP_COIFF : /"name"~"n\[/.test(q) ? OVP_NORAUTO : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
     if (opts.nom && /nominatim\.openstreetmap\.org\/search.*amenity=fuel/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([
@@ -322,6 +330,18 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Voix : destinations lointaines (Amsterdam), pas seulement autour de chez toi", async () => {
+    for (const [said, want] of [["emmène-moi au red light district à Amsterdam", /de Wallen/i], ["emmène-moi à Amsterdam", /Amsterdam/i], ["emmène-moi au quartier rouge d'Amsterdam", /Amsterdam/i]]) {
+      const ctx = await newCtx(); const p = await open(ctx, { said });
+      await p.click("#bMic");
+      await p.waitForFunction((w) => new RegExp(w, "i").test(document.getElementById("ct").textContent + document.getElementById("cs").textContent), want.source, { timeout: 15000 }).catch(() => {});
+      const t = (await txt(p, "#ct")) + " " + (await txt(p, "#cs"));
+      check(want.test(t) && !/Rue Rouge|Introuvable/.test(t), `« ${said} » donne : ${t}`);
+      noErrors(p);
+      await ctx.close();
+    }
+  });
+
   await test("Voix : lieux par nom, enseigne écorchée ou type (Café de Paris, Carrefour, Norauto, coiffeur, lieu-dit)", async () => {
     for (const [said, want] of [["ramène-moi au Café de Paris", /Café de Paris/i], ["emmène moi au café le plus proche", /Balto/i], ["Même moi au café de Paris", /Café de Paris/i], ["vas-y je veux aller à odreville", /Haudreville/i], ["emmène-moi à Carrefour", /Carrefour Market/i], ["emmène-moi chez nauroto", /Norauto/i], ["je veux aller chez le coiffeur", /Tchip/i], ["emmène-moi à la station essence de Carrefour", /Station Carrefour/i]]) {
       const ctx = await newCtx(); const p = await open(ctx, { ovp: true, said });
@@ -459,7 +479,7 @@ function along(c, d) {
     await resetDb(p);
     await searchAndPick(p); await p.locator("#bConv").waitFor({ state: "visible", timeout: 6000 });
     await p.click("#bConv"); await p.waitForTimeout(1200);
-    check(/Vers Mairie de Guise/.test(await txt(p, "#cvTxt")), "le convoi n'a pas été créé avec la destination");
+    check(/Vers Mairie de Guise/.test(await txt(p, "#cvTxt")), "le convoi n'a pas été créé avec la destination : " + await txt(p, "#cvTxt"));
     const c = (await dbRows(p, "convoys"))[0];
     check(c && c.dest_lng != null, "destination absente du convoi");
     noErrors(p);

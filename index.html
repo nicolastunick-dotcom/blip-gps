@@ -2276,7 +2276,7 @@ function gazetteer(){
     .then(j=>(j.elements||[]).map(e=>({name:e.tags.name,ll:e.lon!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null,kind:e.tags.place})).filter(x=>x.ll))
     .catch(()=>{gaz=null;return []});
   gaz={at,p};return p}
-async function findPlace(q){
+async function findPlace(q,noCity){
   const at=`&lat=${pos[1].toFixed(4)}&lon=${pos[0].toFixed(4)}`,c=[];
   const add=(ll,name,sub)=>{ll=[+ll[0],+ll[1]];if(name&&isFinite(ll[0])&&isFinite(ll[1]))c.push({ll,name,sub:sub||"",d:dist(pos,ll)})};
   const get=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -2293,10 +2293,23 @@ async function findPlace(q){
     const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&accept-language=fr&viewbox="+vb+"&q="+encodeURIComponent(q));
     j.forEach(r=>{const parts=String(r.display_name).split(", ");add([r.lon,r.lat],r.name||parts[0],parts.slice(1,3).join(", "))})}catch(e){}}
   const near=d=>d<30000?1:d<150000?.9:d<600000?.6:.4;
+  // Tous les mots dits se retrouvent dans le nom + la ville + le pays (« de Wallen, Amsterdam, Pays-Bas »
+  // pour « red light district amsterdam ») : c'est bien là qu'on veut aller, même loin.
+  const qw=norm(q).split(" ").filter(w=>w.length>2&&!PSTOP.has(w));
+  const inCity=x=>{const sw=norm(x.sub).split(" ");return qw.some(w=>w.length>=4&&sw.some(l=>simil(w,l)>=.85))};
+  const cover=x=>{const lw=norm(x.name+" "+x.sub).split(" ");return qw.filter(w=>lw.some(l=>simil(w,l)>=.8)).length/qw.length};
   let best=null,bs=0;
-  for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);const sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);if(sc>bs){bs=sc;best=x}}
-  return best&&bs>=.2?best:null;
+  for(const x of c){const s=Math.max(simil(q,x.name),simil(q,x.name+" "+x.sub)*.9);let sc=(s<.35||(x.d>150000&&s<.7)?s*.3:s)*near(x.d);
+    if(qw.length>=2&&cover(x)>=1)sc=Math.max(sc,(.5+.3*s)*(x.d<150000?1:.95));
+    else if(qw.length>=2&&inCity(x))sc=Math.max(sc,.35+.3*s);if(sc>bs){bs=sc;best=x}}
+  if(best&&bs>=.2)return best;
+  // Lieu introuvable (« quartier rouge » n'est le nom de rien sur la carte) mais la ville l'est : on va au centre-ville
+  if(!noCity&&qw.length>=2)for(const k of [qw.slice(-1),qw.slice(-2),qw.slice(0,1)]){const cq=k.join(" ");
+    const f=await findPlace(cq,true).catch(()=>null);
+    if(f&&simil(cq,f.name)>=.85)return{...f,city:true,missing:norm(q).replace(new RegExp("\\b"+cq+"\\b"),"").replace(/\b(a|au|aux|de|du|des|d|l|la|le|les|en)\b/g," ").replace(/\s+/g," ").trim()}}
+  return null;
 }
+const PSTOP=new Set("le la les l de du des d a au aux un une en sur pres vers dans chez".split(" "));
 // Le micro de l'iPhone entend souvent « même moi » ou « m'emmène » pour « emmène-moi »
 const fixSaid=s=>s.replace(/^(?:(?:ok|bon|alors|ouais|oui|eh|hey|lucia|lucie|dis)\s+)*(?:meme|mene|m emmene|m amene|emene|en mene|et mene|aime ne|emmene|amene|ramene)[sz]? (?:moi|nous)\b/,"emmene moi");
 async function command(raw,onlyDest){
@@ -2350,7 +2363,8 @@ async function command(raw,onlyDest){
         const gs=g?simil(q,g.name):0,b=nm&&nm.s>=.8&&(!g||nm.s>gs+.05||(nm.s>=gs-.05&&nm.d<g.d))?nm:g;
         if(!b){card("Introuvable","« "+q+" » : essaie avec la ville.",false);say("Erreur : je ne trouve pas « "+q+" ». Précise peut-être la ville");return last}
         done=await setDest(b.ll,b.name);
-        say("Point placé : "+b.name+(b.d>150000?", "+(b.sub||"")+", à "+Math.round(b.d/1000)+" kilomètres. Vérifie que c'est le bon endroit":""));
+        if(b.city){toast("« "+b.missing+" » introuvable : centre de "+b.name);say("Je ne trouve pas « "+b.missing+" ». Je t'emmène au centre de "+b.name+(b.d>150000?", à "+Math.round(b.d/1000)+" kilomètres":"")+". Tu pourras préciser l'adresse en arrivant")}
+        else say("Point placé : "+b.name+(b.d>150000?", "+(b.sub||"")+", à "+Math.round(b.d/1000)+" kilomètres. Vérifie que c'est le bon endroit":""));
       }catch(e){toast("Recherche indisponible");say("Erreur : recherche indisponible");return last}
     }
   }
@@ -3917,7 +3931,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797707563";
+const APP_VER="1797708960";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
