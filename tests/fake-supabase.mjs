@@ -22,6 +22,9 @@ class Query {
     if (this.row) return res({ data: this.row, error: null });
     const d = db();
     let rows = (d[this.t] || []).filter((r) => this.f.every((f) => f(r)));
+    // mêmes droits colonne que la vraie base (grant update (pseudo, avatar))
+    const COLS = { profiles: ["pseudo", "avatar"] };
+    if (this.upd && COLS[this.t] && Object.keys(this.upd).some((k) => !COLS[this.t].includes(k))) return res({ data: null, error: { code: "42501", message: "permission denied for table " + this.t } });
     if (this.upd) { rows.forEach((r) => Object.assign(r, this.upd)); save(d); }
     if (this.t === "convoys" || this.t === "convoy_members") { // même règle que la RLS : membres seulement
       const mine = U ? d.convoy_members.filter((m) => m.user_id === U.id).map((m) => m.convoy_id) : [];

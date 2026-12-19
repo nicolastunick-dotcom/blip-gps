@@ -69,6 +69,11 @@ async function open(ctx, opts = {}) {
     if (/photon\.komoot/.test(u)) return r.fulfill({ contentType: "application/json", body: /q=ma/.test(u) ? PHOTON_FAR : PHOTON });
     if (/data\.geopf\.fr/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: /q=ma/.test(u) ? GEOPF : '{"features":[]}' });
     if (opts.ovp && /overpass|osm\/tools/.test(u)) { const q = decodeURIComponent(r.request().postData() || ""); return r.fulfill({ contentType: "application/json", body: /amenity"="parking/.test(q) ? OVP_PARK : /"place"~/.test(q) ? OVP_PLACES : /hairdresser/.test(q) ? OVP_COIFF : /"name"~"n\[/.test(q) ? OVP_NORAUTO : /rr?[^"]*f[^"]*r/.test(q) && /"name"~/.test(q) ? (/fuel/.test(q) ? OVP_CARREFOUR_FUEL : OVP_CARREFOUR) : /"name"~/.test(q) ? OVP_NAMED : OVP_CAFE }); }
+    if (opts.nom && /nominatim\.openstreetmap\.org\/search.*amenity=fuel/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify([
+      { osm_type: "node", osm_id: 1, lat: "49.8901", lon: "3.5502", name: "Intermarché", category: "amenity", type: "fuel", extratags: { opening_hours: "24/7" } },
+      { osm_type: "node", osm_id: 2, lat: "49.8950", lon: "3.5600", name: "Total", category: "amenity", type: "fuel", extratags: {} },
+      { osm_type: "node", osm_id: 3, lat: "49.8800", lon: "3.5400", name: "Carrefour", category: "amenity", type: "fuel", extratags: {} }]) });
+    if (opts.nom && /nominatim/.test(u)) return r.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "[]" });
     if (/openfreemap/.test(u)) return opts.noTiles ? r.abort() : r.continue();
     return r.abort(); // tout le reste (Overpass, TomTom, Nominatim…) : coupé, l'app doit tenir
   });
@@ -449,9 +454,11 @@ function along(c, d) {
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/avatars.png" });
     await p.click("#avGrid button[data-k='g:21']"); await p.waitForTimeout(600);
     check(await p.locator("#avCur svg").count() === 1, "l'avatar choisi ne s'affiche pas");
+    await p.setInputFiles("#avFile", require("path").join(__dirname, "fixtures", "photo.jpg")); await p.waitForTimeout(900);
+    check(await p.locator("#avCur img").count() === 1, "la photo importée ne s'enregistre pas");
     await p.click("#avX"); await p.click("#aX").catch(() => {});
     await openHub(p);
-    check(await p.locator("#hubBody .mecard .av svg").count() === 1, "l'avatar n'apparaît pas dans Amis");
+    check(await p.locator("#hubBody .mecard .av img").count() === 1, "l'avatar n'apparaît pas dans Amis");
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/avatar-amis.png" });
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
@@ -479,6 +486,19 @@ function along(c, d) {
     const t = await txt(p, "#res");
     check(/Gratuit/.test(t) && /Payant/.test(t), "parkings sans gratuit/payant : " + t.slice(0, 120));
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/parkings.png" });
+    check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
+    await ctx.close();
+  });
+
+  await test("Overpass en panne : les raccourcis trouvent quand même de vraies stations (secours Nominatim)", async () => {
+    const ctx = await newCtx(); const p = await open(ctx, { nom: true });
+    await p.click("#q"); await p.waitForTimeout(400);
+    await p.click(".qk button:has-text('Essence')");
+    await p.waitForFunction(() => /Intermarché/.test(document.querySelector("#res")?.innerText || ""), null, { timeout: 30000 }).catch(() => {});
+    const t = await txt(p, "#res");
+    check(/Intermarché/.test(t) && /Total/.test(t), "pas de stations via le secours : " + t.slice(0, 160));
+    await p.click("#res button:has-text('Intermarché')"); await p.waitForTimeout(1500);
+    check(await p.evaluate(() => !!document.querySelector("#res")?.classList.contains("hide") || /Intermarché/.test(document.body.innerText)), "la station ne devient pas la destination");
     check(!p.errors.length, "erreurs : " + p.errors.join(" ; "));
     await ctx.close();
   });

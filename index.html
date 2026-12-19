@@ -1406,14 +1406,37 @@ async function ohInfo(v){
   }catch(e){}
   return out;
 }
-const OVP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
-async function overpass(q,ms=9000){
-  for(const url of OVP){
-    try{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
-      const r=await fetch(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal});clearTimeout(t);
-      if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements)&&!(j.remark&&!j.elements.length))return j}catch(e){}
-  }
-  throw new Error("overpass indisponible");
+const OVP=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+let ovpOk=0; // le dernier serveur qui a répondu passe en premier
+// Les serveurs Overpass gratuits saturent souvent : on lance le suivant si le premier traîne (2,5 s), le premier qui répond gagne.
+function overpass(q,ms=9000){
+  const order=OVP.map((_,i)=>OVP[(i+ovpOk)%OVP.length]),ctl=[];let left=order.length,next=0,done=false,tick;
+  return new Promise((res,rej)=>{
+    const end=(ok,j)=>{if(done)return;done=true;clearTimeout(all);clearInterval(tick);ctl.forEach(c=>c.abort());ok?res(j):rej(new Error("overpass indisponible"))};
+    const fail=()=>{if(--left===0)end(false);else launch()};
+    const all=setTimeout(()=>end(false),ms+2500);
+    function launch(){if(done||next>=order.length)return;const url=order[next++],c=new AbortController();ctl.push(c);
+      fetch(url,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"},signal:c.signal})
+        .then(r=>r.ok?r.json():null).then(j=>{if(j&&Array.isArray(j.elements)&&!(j.remark&&!j.elements.length)){ovpOk=OVP.indexOf(url);ctl.splice(ctl.indexOf(c),1);end(true,j)}else fail()}).catch(()=>{if(!done)fail()})}
+    launch();tick=setInterval(launch,2500)})
+}
+// Secours quand Overpass ne répond pas : Nominatim sait chercher un type de lieu (amenity=fuel, shop=hairdresser…) dans une zone.
+async function nomNear(filter,ll,r){
+  const vals=[];filter.replace(/\["(?:amenity|shop|leisure|tourism|craft|office)"\s*(=|~)\s*"([^"]+)"\]/g,(m,op,v)=>{v.replace(/^\^\(|\)\$/g,"").split("|").forEach(x=>{if(/^[a-z_]+$/.test(x))vals.push(x)})});
+  if(!vals.length)throw new Error("pas de type");
+  const dy=r/111320,dx=r/(111320*Math.cos(ll[1]*Math.PI/180)),vb=[ll[0]-dx,ll[1]+dy,ll[0]+dx,ll[1]-dy].map(x=>x.toFixed(4)).join(",");
+  const out=[],seen=new Set();
+  for(const v of vals.slice(0,3)){
+    const j=await nomi("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=40&extratags=1&bounded=1&accept-language=fr&viewbox="+vb+"&amenity="+v);
+    (Array.isArray(j)?j:[]).forEach(x=>{const k=x.osm_type+x.osm_id;if(seen.has(k))return;seen.add(k);
+      const t=Object.assign({},x.extratags||{});if(x.name)t.name=x.name;t[x.category]=x.type;out.push({type:"node",lat:+x.lat,lon:+x.lon,tags:t})})}
+  return {elements:out.filter(e=>!/private|customers|^no$/.test(e.tags.access||""))};
+}
+let ovpDown=0;
+async function osmNear(filter,ll,r,lim=80,ms=9000){
+  if(Date.now()-ovpDown<60000)return await nomNear(filter,ll,Math.max(r,2000));
+  try{return await overpass(`[out:json][timeout:20];nwr${filter}(around:${r},${ll[1]},${ll[0]});out center tags ${lim};`,ms)}
+  catch(e){ovpDown=Date.now();return await nomNear(filter,ll,Math.max(r,2000))}
 }
 async function ttPlace(name,ll){
   if(!await ttPing())return null;
@@ -1975,7 +1998,7 @@ async function explore(Q){
   const hd=el("div","qhd"),bk=el("button","qbk");bk.type="button";bk.setAttribute("aria-label","Retour");bk.innerHTML=qSvg('<path d="M14.5 5.5 8 12l6.5 6.5"/>');bk.onclick=quickPanel;
   const tl=el("b",null,Q.l+" autour de toi");hd.append(bk,tl);box.append(hd,el("p","qwait","Je cherche…"));box.classList.remove("hide");
   let els=[];
-  try{for(const r of [3000,10000,25000]){const j=await overpass(`[out:json][timeout:20];nwr${Q.q}(around:${r},${pos[1]},${pos[0]});out center tags 80;`,9000);els=j.elements||[];if(els.length>=3||r===25000)break}}
+  try{for(const r of [3000,10000,25000]){const j=await osmNear(Q.q,pos,r,80,9000);els=j.elements||[];if(els.length>=3||r===25000)break}}
   catch(e){if(seq!==expSeq)return;box.querySelector(".qwait").textContent="Le service des lieux ne répond pas, réessaie dans un instant.";return}
   if(seq!==expSeq)return;
   try{OHlib=OHlib||(await import("./vendor/opening_hours-3.16.0.mjs")).default}catch(e){}
@@ -2884,8 +2907,7 @@ async function cheapestFuel(kind){
 }
 // ---------- Parking à l'arrivée ----------
 async function parkingNear(ll){
-  const q='[out:json][timeout:15];nwr["amenity"="parking"]["access"!~"private|customers|no"](around:700,'+ll[1].toFixed(5)+','+ll[0].toFixed(5)+');out center tags 25;';
-  const j=await overpass(q,8000);
+  const j=await osmNear('["amenity"="parking"]["access"!~"private|customers|no"]',[+ll[0].toFixed(5),+ll[1].toFixed(5)],700,25,8000);
   return (j.elements||[]).map(e=>{const p=e.lon!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null;if(!p)return null;const t=e.tags||{};
     return {ll:p,d:dist(ll,p),name:t.name||(t.parking==="underground"?"Parking souterrain":t.parking==="multi-storey"?"Parking à étages":"Parking"),fee:t.fee==="yes"?"payant":t.fee==="no"?"gratuit":"",cap:t.capacity||""}}).filter(Boolean).sort((a,b)=>a.d-b.d).slice(0,6);
 }
@@ -3642,7 +3664,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797691534";
+const APP_VER="1797692700";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…
