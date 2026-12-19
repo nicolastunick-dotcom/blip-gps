@@ -99,6 +99,24 @@ const rpc = {
     if (a.p_ok) { d.convoy_members = d.convoy_members.filter((m) => m.user_id !== q.user_id); d.convoy_members.push({ convoy_id: q.convoy_id, user_id: q.user_id }); }
     save(d); ping("dbchg"); return { data: q.status, error: null };
   },
+  my_friend_code(a) {
+    const d = db(); d.friend_codes = d.friend_codes || {};
+    if (!d.friend_codes[U.id] || a.p_new) d.friend_codes[U.id] = "AMI" + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[01IO]/g, "Z");
+    save(d); return { data: d.friend_codes[U.id], error: null };
+  },
+  add_friend_by_code(a) {
+    const d = db(), codes = d.friend_codes || {}, o = Object.keys(codes).find((k) => codes[k] === a.p_code);
+    if (!U || U.is_anonymous) return { data: { status: "account" }, error: null };
+    if (!d.profiles.some((p) => p.id === U.id)) return { data: { status: "pseudo" }, error: null };
+    if (!o) return { data: { status: "invalid" }, error: null };
+    const ps = d.profiles.find((p) => p.id === o)?.pseudo;
+    if (o === U.id) return { data: { status: "self", pseudo: ps }, error: null };
+    d.friendships = d.friendships || [];
+    const f = d.friendships.find((f) => (f.requester === U.id && f.addressee === o) || (f.requester === o && f.addressee === U.id));
+    if (f && f.status === "accepted") return { data: { status: "already", pseudo: ps }, error: null };
+    if (f) f.status = "accepted"; else d.friendships.push({ id: "f" + Date.now(), requester: o, addressee: U.id, status: "accepted" });
+    save(d); return { data: { status: "added", pseudo: ps, id: o }, error: null };
+  },
   my_join_status(a) {
     const q = (db().convoy_requests || []).find((q) => q.convoy_id === a.p_convoy && q.user_id === U.id);
     return { data: q ? q.status : null, error: null };

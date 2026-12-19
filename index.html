@@ -153,6 +153,9 @@ svg{display:block}
 .hrow .dot{width:10px;height:10px;border-radius:50%;background:var(--acc);flex:none}
 .hbtn{height:36px;padding:0 12px;border-radius:12px;font-size:13px;font-weight:600;background:var(--glass2);border:1px solid var(--line)}
 .hbtn.p{background:linear-gradient(90deg,var(--acc),var(--acc2));border:0}
+.amilink{display:flex;align-items:center;gap:12px;width:100%;padding:14px;margin:4px 0 12px;border-radius:18px;border:1.5px solid rgba(255,43,214,.55);background:linear-gradient(120deg,rgba(255,43,214,.22),rgba(34,242,255,.12));color:#fff;text-align:left;box-shadow:0 0 18px rgba(255,43,214,.18)}
+.amilink i{font-style:normal;font-size:24px}.amilink b{display:block;font-size:15.5px}.amilink span{font-size:12.5px;opacity:.75}
+.amire{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:12.5px;margin:-6px 0 10px;padding:4px 0}
 .hin{display:flex;gap:8px}.hin input{flex:1;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--glass2);color:#fff;padding:0 12px;font-size:16px}
 .bub{width:fit-content;max-width:82%;overflow-wrap:anywhere;padding:8px 12px;border-radius:16px;margin:4px 0;font-size:15px;line-height:1.3;word-wrap:break-word}
 .bub.bme{margin-left:auto;background:linear-gradient(135deg,rgba(255,63,180,.85),rgba(164,43,214,.85));border-bottom-right-radius:4px}
@@ -2545,7 +2548,7 @@ async function syncFavs(){
     if(!e2&&ins)remote.push({id:ins.id,name:f.name,ll:f.ll});
   }
   favs=remote;saveFavs();
-  toast(missing.length?missing.length+" lieu(x) ajouté(s) à ton compte":favs.length+" lieu(x) chargé(s) depuis ton compte");
+  if(missing.length)toast(missing.length+(missing.length>1?" lieux ajoutés":" lieu ajouté")+" à ton compte");
 }
 async function cloudSave(f){
   if(!sb||!user){if(!hinted){hinted=true;setTimeout(()=>toast("Enregistré sur ce téléphone. Connecte-toi (bouton profil) pour le garder en ligne."),1800)}return}
@@ -2576,7 +2579,7 @@ $("aSign").onclick=async()=>{
   if(!sb)return;const email=$("aemail").value.trim(),password=$("apass").value;
   if(!email||password.length<6){$("amsg").textContent="Mets ton e-mail et un mot de passe de 6 caractères minimum.";return}
   $("amsg").textContent="Création…";
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:"https://nicolastunick-dotcom.github.io/blip-gps/"}});
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:"https://nicolastunick-dotcom.github.io/blip-gps/"+(pendingAmi()?"?ami="+pendingAmi():"")}});
   if(error){$("amsg").textContent=error.message;return}
   if(data.session){$("amsg").textContent="";$("auth").classList.add("hide");return}
   $("amsg").textContent="Compte créé ! Ouvre le mail de confirmation, clique le lien, puis reviens ici et appuie sur « Se connecter ».";
@@ -2603,7 +2606,7 @@ async function savePseudo(p){
   const q=me?sb.from("profiles").update({pseudo:p}).eq("id",user.id):sb.from("profiles").insert({id:user.id,pseudo:p});
   const {data,error}=await q.select("id,pseudo,avatar").single();
   if(error){toast(/duplicate|unique/i.test(error.message)?"Pseudo déjà pris":"Pseudo pas enregistré, réessaie dans un instant");return false}
-  me=data;toast("Pseudo enregistré : "+me.pseudo);authView();avAccView();return true;
+  me=data;toast("Pseudo enregistré : "+me.pseudo);authView();avAccView();if(pendingAmi())setTimeout(tryPendingFriend,600);return true;
 }
 async function setAlias(f,a){
   a=String(a||"").trim().slice(0,30);
@@ -2675,7 +2678,7 @@ async function hubStart(){
   if(!me&&guestPseudo){const g=guestPseudo;guestPseudo="";if(!await savePseudo(g))await savePseudo((g.slice(0,16)+Math.floor(Math.random()*900+100)))}
   authView();
   await loadFriends();await loadMsgs();
-  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin).then(tryPendingCreate);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium !")});
+  hubStop();repStart();tripsStart();cvResume().then(tryPendingJoin).then(tryPendingCreate).then(tryPendingFriend);loadPlan().then(()=>{if(new URLSearchParams(location.search).has("merci")&&plan.premium)toast("Bienvenue en Premium !")});
   chan=sb.channel("hub-"+user.id)
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"recipient=eq."+user.id},p=>onNewMsg(p.new))
     .on("postgres_changes",{event:"*",schema:"public",table:"friendships"},()=>loadFriends().then(()=>{if(!$("hub").classList.contains("hide")&&!thread)renderHub()}))
@@ -3030,6 +3033,32 @@ function pendingJoin(){try{const j=JSON.parse(localStorage.getItem(JKEY)||"null"
 function setPending(c){try{c?localStorage.setItem(JKEY,JSON.stringify({c,t:Date.now()})):localStorage.removeItem(JKEY)}catch(e){}}
 (()=>{const q=new URLSearchParams(location.search),c=(q.get("convoi")||"").toUpperCase();
   if(/^[A-HJ-NP-Z2-9]{6}$/.test(c)){setPending(c);q.delete("convoi");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}})();
+// ---------- Lien ami : …/blip-gps/?ami=CODE ----------
+const AKEY="blip-ami";
+function pendingAmi(){try{const j=JSON.parse(localStorage.getItem(AKEY)||"null");if(j&&Date.now()-j.t<7*864e5)return j.c}catch(e){}return null}
+function setAmi(c){try{c?localStorage.setItem(AKEY,JSON.stringify({c,t:Date.now()})):localStorage.removeItem(AKEY)}catch(e){}}
+let amiAsked=false;
+(()=>{const q=new URLSearchParams(location.search),c=(q.get("ami")||"").toUpperCase();
+  if(/^[A-Z2-9]{8}$/.test(c)){setAmi(c);q.delete("ami");history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}
+  if(pendingAmi())setTimeout(()=>{if(!user||user.is_anonymous){amiAsked=true;toast("Un pote t'invite sur Blip : crée ton compte gratuit, il sera ajouté en ami direct");$("auth").classList.contains("hide")&&$("bAcc").click()}},2500)})();
+async function tryPendingFriend(){const c=pendingAmi();if(!c||!user||!sb)return;
+  if(user.is_anonymous){if(!amiAsked){amiAsked=true;toast("Crée ton compte gratuit pour ajouter ton pote en ami")}return}
+  if(!me){openHub("amis");toast("Choisis ton pseudo, et ton pote est ajouté direct");return}
+  const {data,error}=await sb.rpc("add_friend_by_code",{p_code:c});if(error){console.warn(error);return}
+  const s=data?.status,n=data?.pseudo||"ton pote";
+  if(s==="account"||s==="pseudo")return;
+  setAmi(null);
+  if(s==="added"){toast("Toi et "+n+" êtes maintenant amis 🤝");await loadFriends();openHub("amis")}
+  else if(s==="already")toast("Tu es déjà ami avec "+n);
+  else if(s==="self")toast("C'est ton propre lien ami : envoie-le à tes potes");
+  else if(s==="slow")toast("Trop d'essais, réessaie dans une heure");
+  else toast("Ce lien ami n'est plus valable, demande-lui un nouveau lien")}
+async function shareAmi(renew){
+  const {data:c,error}=await sb.rpc("my_friend_code",{p_new:!!renew});if(error||!c){console.warn(error);return toast("Lien pas créé, réessaie dans un instant")}
+  const url=location.origin+location.pathname+"?ami="+c,txt="Ajoute-moi en ami sur Blip, le GPS pour rouler en bande 🚗💨";
+  if(renew)toast("Nouveau lien créé : l'ancien ne marche plus");
+  try{if(navigator.share){await navigator.share({title:"Blip",text:txt,url});return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(txt+" "+url);toast("Lien copié : colle-le à tes potes")}catch(e){prompt("Copie ce lien :",url)}}
 async function tryPendingJoin(){const c=pendingJoin();if(!c||!user)return;
   if(CV&&CV.code===c){setPending(null);toast("Tu es déjà dans ce convoi");return}
   if(joinOK===c){setPending(null);joinOK=null;await cvJoin(c);return}
@@ -3464,6 +3493,9 @@ function renderHub(){
   if(!user.is_anonymous)sb.from("user_points").select("points,reports,confirmed").eq("user_id",user.id).maybeSingle().then(({data})=>{pts.textContent=data&&data.points?data.points+" point"+(data.points>1?"s":"")+" · "+data.reports+" signalement"+(data.reports>1?"s":""):"Signale un incident pour gagner tes premiers points"});
   if(user.is_anonymous){B.append(el("p","hsec","Mode invité"),el("p",null,"Amis, messages et signalements demandent un compte gratuit (bouton profil). Le convoi, lui, marche en invité : bouton Convoi du menu."));return}
   B.append(el("div","hsec","Ajouter un ami"));
+  const al=el("button","amilink");al.type="button";al.id="amiShare";const at=el("div");at.append(el("b",null,"Partager mon lien ami"),el("span",null,"Envoie-le à tous tes potes : un clic et vous êtes amis, même s'ils n'ont pas encore Blip"));
+  al.append(el("i",null,"🔗"),at);al.onclick=()=>shareAmi(false);B.append(al);
+  const re=el("button","amire","Mon lien circule trop ? En créer un nouveau");re.type="button";re.onclick=()=>shareAmi(true);B.append(re);
   const f=el("form","hin"),i=el("input");i.placeholder="Pseudo de ton pote";i.autocomplete="off";const b=el("button","hbtn p","Ajouter");f.append(i,b);B.append(f);
   f.onsubmit=async e=>{e.preventDefault();const p=i.value.trim();if(!p)return;
     const {data:pr}=await sb.from("profiles").select("id,pseudo").ilike("pseudo",p.replace(/[\\%_]/g,"\\$&")).maybeSingle();
@@ -3478,7 +3510,7 @@ function renderHub(){
     no.onclick=async()=>{await sb.from("friendships").delete().eq("id",x.fid);await loadFriends();renderHub()};
     r.append(a,t,ok,no);B.append(r)})}
   B.append(el("div","hsec","Mes amis"));
-  if(!acc.length)B.append(el("p",null,"Pas encore d'amis. Ajoute un pote avec son pseudo : il doit avoir créé son compte Blip."));
+  if(!acc.length)B.append(el("p",null,"Pas encore d'amis. Envoie ton lien ami à tes potes, ou ajoute-les avec leur pseudo."));
   acc.forEach(x=>{const last=msgs.find(m=>m.sender===x.id||m.recipient===x.id),un=msgs.filter(m=>m.sender===x.id&&m.recipient===user.id&&!m.read_at).length;
     const r=el("button","hrow"),a=avFill(el("div","av"),x.avatar,nameOf(x)),t=el("div","tx");t.append(el("b",null,nameOf(x)+(aliases[x.id]?" ("+x.pseudo+")":"")),el("span",null,un?un+" nouveau"+(un>1?"x":"")+" message"+(un>1?"s":""):"Touche pour écrire"));
     r.append(a,t);if(un)r.append(el("div","dot"));r.onclick=()=>openThread(x.id);B.append(r)});
@@ -3664,7 +3696,7 @@ $("setBack").onclick=setHome;
 applyCfg();
 
 // ---------- Mise à jour automatique ----------
-const APP_VER="1797692700";
+const APP_VER="1797693143";
 async function checkVer(){try{const v=(await (await fetch("version.txt?t="+Date.now(),{cache:"no-store"})).text()).trim();if(v&&v!==APP_VER&&!nav&&!agentOn){{if(sessionStorage.getItem("blipVer")===v)return;sessionStorage.setItem("blipVer",v);const q=new URLSearchParams(location.search);q.set("v",v);location.replace(location.pathname+"?"+q)}}}catch(e){}}
 {const swTest=localStorage.getItem("blipSW")==="1";if("serviceWorker" in navigator&&(swTest||(location.protocol==="https:"&&!navigator.webdriver)))navigator.serviceWorker.register("sw.js?v="+APP_VER).catch(e=>console.warn("sw",e))}
 // Raccourci Siri : « Dis Siri, Blip » → Siri dicte la phrase et ouvre Blip avec ?dire=…

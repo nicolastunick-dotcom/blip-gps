@@ -503,6 +503,35 @@ function along(c, d) {
     await ctx.close();
   });
 
+  await test("Lien ami : je partage mon lien, un pote sans compte l'ouvre, s'inscrit et on est amis direct", async () => {
+    const ctxA = await newCtx(); const A = await open(ctxA, { sb: true, user: "u1" });
+    await A.evaluate(() => { localStorage.removeItem("fakedb"); navigator.share = async (o) => { window.__shared = o; }; });
+    await openHub(A);
+    check(await A.locator("#amiShare").isVisible(), "pas de bouton « Partager mon lien ami »");
+    if (process.env.SHOTS) await A.screenshot({ path: process.env.SHOTS + "/ami-share.png" });
+    await A.click("#amiShare"); await A.waitForTimeout(400);
+    const sh = await A.evaluate(() => window.__shared);
+    const m = /[?&]ami=([A-Z2-9]{8})/.exec(sh?.url || "");
+    check(!!m, "lien ami mal formé : " + JSON.stringify(sh));
+    const fdb = await A.evaluate(() => localStorage.getItem("fakedb"));
+    await ctxA.close();
+    // le pote : pas de compte, il ouvre le lien
+    const ctxB = await newCtx(); await ctxB.addInitScript((d) => { if (!localStorage.getItem("fakedb")) localStorage.setItem("fakedb", d); }, fdb);
+    const B = await open(ctxB, { sb: true, query: "?ami=" + m[1] });
+    await B.waitForTimeout(2800);
+    check(await B.locator("#auth").isVisible(), "le lien ne propose pas de créer un compte");
+    check(!/ami=/.test(B.url()), "le code reste dans l'adresse");
+    // il crée son compte (pseudo max) : l'amitié se fait toute seule
+    await B.evaluate(() => localStorage.setItem("fake-user", JSON.stringify({ id: "u2", email: "u2@test" })));
+    await B.reload(); await B.waitForTimeout(2500);
+    const fr = await B.evaluate(() => (JSON.parse(localStorage.getItem("fakedb")).friendships || []));
+    check(fr.length === 1 && fr[0].status === "accepted" && fr[0].requester === "u1" && fr[0].addressee === "u2", "amitié pas créée : " + JSON.stringify(fr));
+    check(/nico02/.test(await txt(B, "#hubBody")), "le pote n'apparaît pas dans Mes amis");
+    if (process.env.SHOTS) await B.screenshot({ path: process.env.SHOTS + "/ami-ok.png" });
+    check(!B.errors.length, "erreurs : " + B.errors.join(" ; "));
+    await ctxB.close();
+  });
+
   await test("Premium : l'écran s'ouvre depuis les réglages, la page légale existe", async () => {
     const ctx = await newCtx(); const p = await open(ctx, { sb: true, user: "u1" });
     await p.click("#bMenu").catch(() => {}); await p.waitForTimeout(250); await p.click("#bSet"); await p.waitForTimeout(300);
