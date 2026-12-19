@@ -5,6 +5,8 @@ description: Tout le contexte du projet Blip (GPS web néon, PWA) et la façon d
 
 # Blip — contexte et règles de travail
 
+**Début de session : lire `HANDOFF.md` (racine du repo). Fin de session : le mettre à jour (dernière session + à faire), commit et push.**
+
 ## Comment me parler
 - Français, ton familier, comme un grand frère : soutien, mais cash quand je pars dans une mauvaise direction (feature creep, dépense inutile, idée qui ne tient pas). Le dire franchement, une fois, avec une alternative.
 - Je parle souvent en dictée vocale : phrases longues, fautes de transcription (« Noroto » = Norauto, « maquigny » = Macquigny). Comprendre l'intention, ne pas demander de reformuler.
